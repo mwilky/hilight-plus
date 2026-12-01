@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
@@ -173,28 +172,10 @@ fun ConditionsContent(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RuleGroupHeader(stringResource(R.string.conditions_header))
-                    ListItem(
-                        leadingContent = {
-                            Icon(
-                                Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        shapes = ListItemDefaults.shapes(shape = MaterialTheme.shapes.large)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.conditions_defaults_desc),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                RuleGroupHeader(
+                    text = stringResource(R.string.conditions_header),
+                    description = stringResource(R.string.conditions_defaults_desc)
+                )
 
                 // One item on the page, so the gap above the quiet hours controls collapses with them
                 // rather than jumping shut after they have gone.
@@ -314,13 +295,10 @@ fun ConditionsContent(
 
                 // Not rule defaults like the ones above: they apply to every light, and rules
                 // can't override them, so they get their own section.
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RuleGroupHeader(stringResource(R.string.conditions_always_title))
-                    Text(
-                        text = stringResource(R.string.conditions_always_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RuleGroupHeader(
+                        text = stringResource(R.string.conditions_always_title),
+                        description = stringResource(R.string.conditions_always_desc)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                         ConditionRow(
@@ -344,13 +322,10 @@ fun ConditionsContent(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RuleGroupHeader(stringResource(R.string.conditions_priority_title))
-                    Text(
-                        text = stringResource(R.string.conditions_priority_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RuleGroupHeader(
+                        text = stringResource(R.string.conditions_priority_title),
+                        description = stringResource(R.string.conditions_priority_desc)
                     )
                     PriorityList(order = channelOrder, onReorder = onChangeChannelOrder)
                 }

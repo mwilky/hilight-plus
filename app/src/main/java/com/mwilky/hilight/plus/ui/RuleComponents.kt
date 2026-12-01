@@ -339,22 +339,35 @@ fun AnimatedText(
     }
 }
 
-/** Group title, with an optional trailing control such as [RuleSortButton]. */
+/**
+ * Group title, with an optional trailing control such as [RuleSortButton]. A [description] saying
+ * what the group is goes under it as plain text: cards ([EmptyRuleHint]) are for empty groups and
+ * warnings, not for describing a section.
+ */
 @Composable
-fun RuleGroupHeader(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(
+fun RuleGroupHeader(text: String, description: String? = null, action: (@Composable () -> Unit)? = null) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 4.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f)
-        )
-        action?.invoke()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            action?.invoke()
+        }
+        description?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

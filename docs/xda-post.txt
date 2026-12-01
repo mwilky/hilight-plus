@@ -11,7 +11,7 @@
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/battery.png?v=6[/IMG][/TD]
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/gemini.png?v=5[/IMG][/TD]
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/dnd.png?v=3[/IMG][/TD]
-[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/camera.png?v=1[/IMG][/TD]
+[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/camera.png?v=2[/IMG][/TD]
 [/TR]
 [/TABLE]
 

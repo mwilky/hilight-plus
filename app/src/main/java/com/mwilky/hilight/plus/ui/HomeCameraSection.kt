@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MicNone
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -80,7 +79,10 @@ fun HomeCameraPage(
 
         SectionBody(enabled = camera.enabled) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                RuleGroupHeader(stringResource(R.string.camera_group_recording))
+                RuleGroupHeader(
+                    text = stringResource(R.string.camera_group_recording),
+                    description = stringResource(R.string.camera_sound_hint)
+                )
                 RuleListItem(
                     index = 0,
                     count = 1,
@@ -94,7 +96,6 @@ fun HomeCameraPage(
                     onToggle = null,
                     onEdit = onEditLight
                 )
-                EmptyRuleHint(text = stringResource(R.string.camera_sound_hint), icon = Icons.Rounded.MicNone)
             }
         }
 
