@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mwilky.hilight.plus.AppNotificationRule
 import com.mwilky.hilight.plus.AppStore
 import com.mwilky.hilight.plus.BatterySettings
+import com.mwilky.hilight.plus.CameraLightSettings
 import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.DEFAULT_SETTINGS_SNAPSHOT
@@ -65,10 +66,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setBattery(settings: BatterySettings) = launch { store.setBattery(settings) }
     fun setGemini(settings: GeminiSettings) = launch { store.setGemini(settings) }
     fun setDndIndicator(settings: DndIndicatorSettings) = launch { store.setDndIndicator(settings) }
+    fun setCameraLight(settings: CameraLightSettings) = launch { store.setCameraLight(settings) }
 
     fun setOnlyWhenFaceDown(enabled: Boolean) = launch { store.setOnlyWhenFaceDown(enabled) }
     fun setSuppressDuringDnd(enabled: Boolean) = launch { store.setSuppressDuringDnd(enabled) }
     fun setPocketMode(enabled: Boolean) = launch { store.setPocketMode(enabled) }
+    fun setCameraHold(enabled: Boolean) = launch { store.setCameraHold(enabled) }
     fun setChannelOrder(order: List<LightChannel>) = launch { store.setChannelOrder(order) }
     fun setQuietHoursEnabled(enabled: Boolean) = launch { store.setQuietHoursEnabled(enabled) }
     fun setQuietHoursWindow(startMinutes: Int, endMinutes: Int) = launch { store.setQuietHoursWindow(startMinutes, endMinutes) }

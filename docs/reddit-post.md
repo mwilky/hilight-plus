@@ -50,6 +50,14 @@ And best of all, no root and no Shizuku needed!
 * Show it the whole time DND is on, or just for the first 10 seconds, 1 minute or 5 minutes.
 * Optional sweep round the lights as DND turns on, and backwards as it turns off.
 
+**Camera**
+
+* An optional recording indicator: one LED, the one furthest from the lenses, lights while you record video on a rear camera, so people being filmed can see it. Off by default.
+* Four looks made for it: Dot (steady), Blink, Glow and Double beat. Colour, brightness and speed are up to you, and it starts dim at 30%.
+* Fair warning: the light sits right next to the lenses, so it can show in your video as glare or a colour tint, mostly in low light.
+* It spots recording from the sound side, so it only shows for video recorded with sound. No microphone or camera permission, and the app never hears any audio.
+* Face down, DND, quiet hours and pocket mode don't apply to it. It goes dark when the camera closes, and by itself within 45 seconds if the app stops.
+
 **Conditions**
 
 * Face down only. The accelerometer only runs while something is waiting to light.
@@ -61,9 +69,9 @@ And best of all, no root and no Shizuku needed!
 
 **Pause**
 
-* A Quick Settings tile pauses everything, or just calls, notifications, battery, Gemini or Do Not Disturb. 1 hour, 2 hours, until morning, or until you resume.
+* A Quick Settings tile pauses everything, or just calls, notifications, battery, Gemini, Do Not Disturb or the camera's recording indicator. 1 hour, 2 hours, until morning, or until you resume.
 * Notifications that arrive during a pause still queue and light afterwards if they're still there.
-* The lights also go dark on their own whenever a rear camera is open so they can't tint your photos.
+* The lights also go dark on their own whenever a rear camera is open so they can't tint your photos. The recording indicator is the one exception, and like pocket mode you can switch this off in Settings.
 
 **Other bits**
 

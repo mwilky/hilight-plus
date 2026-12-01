@@ -151,7 +151,8 @@ data class RuleEditorResult(
 
 /**
  * The editor's pattern picker, a short row per group, so it never becomes one long row. The DND
- * looks are only offered to the DND indicator, which shows them first.
+ * looks are only offered to the DND indicator and the camera looks to the recording light, each
+ * shown first there.
  */
 enum class PatternGroup(val titleRes: Int, val patterns: List<PatternMode>) {
     DND(
@@ -163,11 +164,16 @@ enum class PatternGroup(val titleRes: Int, val patterns: List<PatternMode>) {
         R.string.pattern_group_motion,
         listOf(PatternMode.WAVE, PatternMode.COMET, PatternMode.ORBIT, PatternMode.RIPPLE, PatternMode.SPARKLE, PatternMode.RAINBOW)
     ),
-    GEMINI(R.string.pattern_group_gemini, listOf(PatternMode.GEMINI_LISTENING, PatternMode.GEMINI_THINKING, PatternMode.GEMINI_REPLYING));
+    GEMINI(R.string.pattern_group_gemini, listOf(PatternMode.GEMINI_LISTENING, PatternMode.GEMINI_THINKING, PatternMode.GEMINI_REPLYING)),
+    CAMERA(
+        R.string.pattern_group_camera,
+        listOf(PatternMode.CAMERA_DOT, PatternMode.CAMERA_BLINK, PatternMode.CAMERA_GLOW, PatternMode.CAMERA_HEARTBEAT)
+    );
 
     companion object {
         val RULES = listOf(SIMPLE, MOTION, GEMINI)
         val DND_INDICATOR = listOf(DND, SIMPLE, MOTION, GEMINI)
+        val CAMERA_LIGHT = listOf(CAMERA, SIMPLE, MOTION, GEMINI)
     }
 }
 
@@ -205,6 +211,7 @@ fun CustomRuleDialog(
     initialBrightness: Float = DEFAULT_BRIGHTNESS,
     initialSpeed: Float = DEFAULT_SPEED,
     showDndChoice: Boolean = true,
+    showWhenSection: Boolean = true,
     patternGroups: List<PatternGroup> = PatternGroup.RULES,
     initialTextMatch: TextMatch? = null,
     channels: List<SeenChannel>? = null,
@@ -243,6 +250,7 @@ fun CustomRuleDialog(
             initialBrightness = initialBrightness,
             initialSpeed = initialSpeed,
             showDndChoice = showDndChoice,
+            showWhenSection = showWhenSection,
             patternGroups = patternGroups,
             initialTextMatch = initialTextMatch,
             channels = channels,
@@ -273,6 +281,8 @@ private fun RuleEditorContent(
     initialSpeed: Float,
     // Off for the DND indicator, which only ever shows during Do Not Disturb.
     showDndChoice: Boolean = true,
+    // Off for the recording light, which shows whenever recording does.
+    showWhenSection: Boolean = true,
     patternGroups: List<PatternGroup> = PatternGroup.RULES,
     // Only text rules have one; it adds a Match section above the look.
     initialTextMatch: TextMatch? = null,
@@ -569,7 +579,7 @@ private fun RuleEditorContent(
                 }
             }
 
-            EditorSection(title = stringResource(R.string.dialog_section_when)) {
+            if (showWhenSection) EditorSection(title = stringResource(R.string.dialog_section_when)) {
                 ChoiceGroup(
                     title = stringResource(R.string.dialog_orientation_title),
                     description = stringResource(

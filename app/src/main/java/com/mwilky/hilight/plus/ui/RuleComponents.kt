@@ -193,6 +193,7 @@ fun SectionOffHint(text: String) {
 
 /**
  * One rule in a segmented group. Tap edits, the trailing switch toggles, long-press offers delete.
+ * With no [onToggle] there's no switch, for a look the page's own switch already turns on and off.
  */
 @Composable
 fun RuleListItem(
@@ -204,7 +205,7 @@ fun RuleListItem(
     faceDownMode: FaceDownMode,
     renderer: PatternRenderer,
     isEnabled: Boolean,
-    onToggle: (Boolean) -> Unit,
+    onToggle: ((Boolean) -> Unit)?,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)? = null,
     dndMode: DndMode = DndMode.INHERIT,
@@ -265,8 +266,8 @@ fun RuleListItem(
                     }
                 }
             },
-            trailingContent = {
-                Switch(checked = isEnabled, onCheckedChange = onToggle)
+            trailingContent = onToggle?.let { toggle ->
+                { Switch(checked = isEnabled, onCheckedChange = toggle) }
             }
         ) {
             Text(title)

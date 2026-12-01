@@ -362,6 +362,7 @@
     <string name="home_tab_battery">Battery</string>
     <string name="home_tab_gemini">Gemini</string>
     <string name="home_tab_dnd">DND</string>
+    <string name="home_tab_camera">Camera</string>
     <string name="pause_tile_label">Pause lights</string>
     <string name="pause_tile_subtitle">%1$s · %2$s</string>
     <string name="pause_everything">Everything</string>
@@ -391,6 +392,7 @@
     <string name="hero_battery_title">Battery lights</string>
     <string name="hero_gemini_title">Gemini lights</string>
     <string name="hero_dnd_title">DND lights</string>
+    <string name="hero_camera_title">Camera lights</string>
     <string name="hero_status_dnd_flash_only">flash only</string>
     <string name="hero_status_dnd_nothing">nothing set to light</string>
     <string name="hero_status_on">On · %1$s</string>
@@ -442,6 +444,11 @@
     <string name="pattern_dnd_snooze">Snooze</string>
     <string name="pattern_dnd_glance">Glance</string>
     <string name="pattern_dnd_drift">Drift</string>
+    <string name="pattern_group_camera">Camera</string>
+    <string name="pattern_camera_dot">Dot</string>
+    <string name="pattern_camera_blink">Blink</string>
+    <string name="pattern_camera_glow">Glow</string>
+    <string name="pattern_camera_heartbeat">Double beat</string>
     <string name="gemini_states_header">While Gemini is</string>
     <string name="gemini_state_listening">Listening</string>
     <string name="gemini_state_thinking">Thinking</string>
@@ -502,7 +509,11 @@
     <string name="conditions_priority_move_up">Move up</string>
     <string name="conditions_priority_move_down">Move down</string>
     <string name="conditions_priority_drag">Drag to reorder</string>
-    <string name="conditions_pocket_desc">Stay dark in a pocket or bag and light once the phone is out. Lying face down never counts as a pocket. Applies to everything; rules can\'t override it.</string>
+    <string name="conditions_pocket_desc">Stay dark in a pocket or bag and light once the phone is out. Lying face down never counts as a pocket.</string>
+    <string name="conditions_always_title">Always</string>
+    <string name="conditions_always_desc">These apply to all lights. Rules can\'t override them.</string>
+    <string name="conditions_camera_title">Camera in use</string>
+    <string name="conditions_camera_desc">Stay dark while a rear camera is open, so the lights don\'t show in photos or video. The recording indicator from the Camera tab still shows.</string>
 
     <!-- Battery Screen -->
     <string name="battery_preview_level_format">Preview: %1$d%%</string>
@@ -537,6 +548,13 @@
     <string name="dnd_show_for_5m">5 min</string>
     <string name="dnd_flash_title">Announce on and off</string>
     <string name="dnd_flash_desc">A quick sweep round the lights in the indicator\'s colour whenever Do Not Disturb is switched on or off.</string>
+
+    <!-- Camera Screen -->
+    <string name="camera_footage_warning">The light sits next to the lenses, so it can show in your video as glare or a colour tint, mostly in low light.</string>
+    <string name="camera_group_recording">While recording video</string>
+    <string name="camera_light_title">Indicator</string>
+    <string name="camera_editor_title">recording indicator</string>
+    <string name="camera_sound_hint">Only shows for video recorded with sound.</string>
 
     <!-- About Screen -->
     <string name="about_title">About &amp; Diagnostics</string>

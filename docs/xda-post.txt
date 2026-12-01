@@ -5,12 +5,13 @@
 [/CENTER]
 [TABLE]
 [TR]
-[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/calls.png?v=4[/IMG][/TD]
+[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/calls.png?v=5[/IMG][/TD]
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/rule-editor.png?v=4[/IMG][/TD]
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/split-ring.png?v=4[/IMG][/TD]
-[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/battery.png?v=5[/IMG][/TD]
-[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/gemini.png?v=4[/IMG][/TD]
+[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/battery.png?v=6[/IMG][/TD]
+[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/gemini.png?v=5[/IMG][/TD]
 [TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/dnd.png?v=3[/IMG][/TD]
+[TD][IMG]https://raw.githubusercontent.com/mwilky/hilight-plus/main/docs/screenshots/camera.png?v=1[/IMG][/TD]
 [/TR]
 [/TABLE]
 
@@ -86,6 +87,18 @@ It can take over Gemini's listening, thinking and replying lights too, in looks 
 [*]Goes dark by itself if the app stops confirming DND is still on, so it can't be left lit.
 [/LIST]
 
+[B]Camera Recording Indicator[/B]
+[LIST]
+[*]Optional indicator that lights while you record video on a rear camera, so people being filmed can see the phone is recording. Off by default.
+[*]Lights one LED only, the one furthest from the lenses.
+[*]Four looks made for it: [I]Dot[/I] (steady), [I]Blink, Glow[/I] and [I]Double beat[/I], with adjustable colour, brightness (30% to start with) and speed.
+[*]The light sits next to the lenses, so it can show in the video as glare or a colour tint, mostly in low light.
+[*]Recording is spotted from its sound (an app recording audio with the camcorder source while a rear camera is open), so it only shows for video recorded with sound. No microphone or camera permission is used, and the app never hears any audio.
+[*]Android itself mutes the rear lights while video records; the indicator is shown above that mute.
+[*]Face-down, DND, quiet hours and pocket mode don't apply to it. Pausing everything, or just Camera, keeps it dark.
+[*]Always goes dark when the camera closes, and by itself within 45 seconds if the app stops.
+[/LIST]
+
 [B]Gating & Environment Conditions[/B]
 [LIST]
 [*]Face-down only mode (accelerometer engages only when alerts are pending).
@@ -93,16 +106,18 @@ It can take over Gemini's listening, thinking and replying lights too, in looks 
 [*]Automatic Do Not Disturb (DND) suppression.
 [*]Global quiet hours scheduler: the same every day, different at weekends, or set day by day. Per-rule override options.
 [*]Pocket mode (on by default): the lights stay dark in a pocket or bag and come on once the phone is out. Face down never counts as a pocket, so face-down rules are unaffected. Proximity sensor engages only when alerts are pending.
+[*]Camera in use (on by default): all lights stay dark while a rear camera is open, so they don't show in photos or video. The recording indicator still shows. Turned off, other lights can show while the camera is open, though Android still blanks them during recording.
+[*]Pocket mode and Camera in use sit under [B]Always[/B] on the Settings page: they apply to all lights, rules can't override them, and each can be turned off.
 [*][B]Priority:[/B] the lights show one thing at a time, and a drag-to-reorder list decides which. The default order is [I]Incoming calls, During a call, Gemini, Notifications, Timers & progress, Battery, DND[/I]. If something higher is hidden by its own conditions (a face-down-only call while the phone is face up, say), the next one down shows instead.
 [/LIST]
 
 [B]Pause[/B]
 [LIST]
-[*]Pause lights Quick Settings tile: keep the lights dark for everything, or just calls, notifications, battery, Gemini or Do Not Disturb.
+[*]Pause lights Quick Settings tile: keep the lights dark for everything, or just calls, notifications, battery, Gemini, Do Not Disturb or the camera's recording indicator.
 [*]For 1 hour, 2 hours, until morning (when quiet hours end, or 07:00) or until you resume. Your last choice is remembered.
 [*]The tile shows what's paused and until when, and a tap resumes. A card on Home shows the same, plus what still lights.
 [*]Notifications that arrive during a pause still queue, and light once it ends if they're still waiting.
-[*]The lights also stay dark by themselves while a rear camera is in use, so they can't tint photos or video.
+[*]The lights also stay dark by themselves while a rear camera is in use, so they can't tint photos or video. Like pocket mode, this can be switched off in Settings.
 [/LIST]
 
 [B]Extras[/B]

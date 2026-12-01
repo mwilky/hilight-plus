@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Sensors
@@ -86,6 +87,8 @@ fun ConditionsScreen(viewModel: HomeViewModel = viewModel()) {
         onToggleDnd = viewModel::setSuppressDuringDnd,
         pocketMode = state.pocketMode,
         onTogglePocketMode = viewModel::setPocketMode,
+        cameraHold = state.cameraHold,
+        onToggleCameraHold = viewModel::setCameraHold,
         quietHoursEnabled = state.quietHoursEnabled,
         onToggleQuietHours = viewModel::setQuietHoursEnabled,
         quietHoursStartMinutes = state.quietHoursStartMinutes,
@@ -123,6 +126,8 @@ fun ConditionsContent(
     onToggleDnd: (Boolean) -> Unit,
     pocketMode: Boolean,
     onTogglePocketMode: (Boolean) -> Unit,
+    cameraHold: Boolean,
+    onToggleCameraHold: (Boolean) -> Unit,
     quietHoursEnabled: Boolean,
     onToggleQuietHours: (Boolean) -> Unit,
     quietHoursStartMinutes: Int,
@@ -307,16 +312,37 @@ fun ConditionsContent(
                     }
                 }
 
-                // Not a rule default like the ones above, so it sits apart from them.
-                ConditionRow(
-                    index = 0,
-                    count = 1,
-                    title = stringResource(R.string.conditions_pocket_title),
-                    subtitle = stringResource(R.string.conditions_pocket_desc),
-                    icon = Icons.Rounded.Sensors,
-                    checked = pocketMode,
-                    onCheckedChange = onTogglePocketMode
-                )
+                // Not rule defaults like the ones above: they apply to every light, and rules
+                // can't override them, so they get their own section.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RuleGroupHeader(stringResource(R.string.conditions_always_title))
+                    Text(
+                        text = stringResource(R.string.conditions_always_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        ConditionRow(
+                            index = 0,
+                            count = 2,
+                            title = stringResource(R.string.conditions_pocket_title),
+                            subtitle = stringResource(R.string.conditions_pocket_desc),
+                            icon = Icons.Rounded.Sensors,
+                            checked = pocketMode,
+                            onCheckedChange = onTogglePocketMode
+                        )
+                        ConditionRow(
+                            index = 1,
+                            count = 2,
+                            title = stringResource(R.string.conditions_camera_title),
+                            subtitle = stringResource(R.string.conditions_camera_desc),
+                            icon = Icons.Rounded.PhotoCamera,
+                            checked = cameraHold,
+                            onCheckedChange = onToggleCameraHold
+                        )
+                    }
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RuleGroupHeader(stringResource(R.string.conditions_priority_title))
@@ -655,6 +681,8 @@ fun ConditionsScreenPreview() {
             onToggleDnd = {},
             pocketMode = true,
             onTogglePocketMode = {},
+            cameraHold = true,
+            onToggleCameraHold = {},
             quietHoursEnabled = true,
             onToggleQuietHours = {},
             quietHoursStartMinutes = 22 * 60,

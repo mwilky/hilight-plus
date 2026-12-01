@@ -50,6 +50,7 @@ class AppStore private constructor(private val appContext: Context) {
         private val KEY_ONLY_WHEN_FACE_DOWN = booleanPreferencesKey("only_when_face_down")
         private val KEY_SUPPRESS_DND = booleanPreferencesKey("suppress_during_dnd")
         private val KEY_POCKET_MODE = booleanPreferencesKey("pocket_mode")
+        private val KEY_CAMERA_HOLD = booleanPreferencesKey("camera_hold")
         private val KEY_QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         private val KEY_QUIET_HOURS_START = intPreferencesKey("quiet_hours_start_min")
         private val KEY_QUIET_HOURS_END = intPreferencesKey("quiet_hours_end_min")
@@ -163,6 +164,7 @@ class AppStore private constructor(private val appContext: Context) {
         private val KEY_BATTERY_JSON = stringPreferencesKey("battery_settings_json")
         private val KEY_GEMINI_JSON = stringPreferencesKey("gemini_settings_json")
         private val KEY_DND_INDICATOR_JSON = stringPreferencesKey("dnd_indicator_settings_json")
+        private val KEY_CAMERA_LIGHT_JSON = stringPreferencesKey("camera_light_settings_json")
         private val KEY_CHANNEL_ORDER = stringPreferencesKey("channel_order")
 
         @Volatile
@@ -202,6 +204,9 @@ class AppStore private constructor(private val appContext: Context) {
 
     val pocketMode: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_POCKET_MODE] ?: DEFAULT_SETTINGS_SNAPSHOT.pocketMode }
+
+    val cameraHold: Flow<Boolean> = appContext.dataStore.data
+        .map { it[KEY_CAMERA_HOLD] ?: DEFAULT_SETTINGS_SNAPSHOT.cameraHold }
 
     val quietHoursEnabled: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_QUIET_HOURS_ENABLED] ?: false }
@@ -246,6 +251,9 @@ class AppStore private constructor(private val appContext: Context) {
 
     val dndIndicator: Flow<DndIndicatorSettings> = appContext.dataStore.data
         .map { DndIndicatorSettings.fromJson(it[KEY_DND_INDICATOR_JSON]) }
+
+    val cameraLight: Flow<CameraLightSettings> = appContext.dataStore.data
+        .map { CameraLightSettings.fromJson(it[KEY_CAMERA_LIGHT_JSON]) }
 
     val channelOrder: Flow<List<LightChannel>> = appContext.dataStore.data
         .map(::readChannelOrder)
@@ -349,6 +357,10 @@ class AppStore private constructor(private val appContext: Context) {
 
     suspend fun setPocketMode(enabled: Boolean) {
         appContext.dataStore.edit { it[KEY_POCKET_MODE] = enabled }
+    }
+
+    suspend fun setCameraHold(enabled: Boolean) {
+        appContext.dataStore.edit { it[KEY_CAMERA_HOLD] = enabled }
     }
 
     suspend fun setQuietHoursEnabled(enabled: Boolean) {
@@ -651,6 +663,10 @@ class AppStore private constructor(private val appContext: Context) {
         appContext.dataStore.edit { it[KEY_DND_INDICATOR_JSON] = settings.toJson().toString() }
     }
 
+    suspend fun setCameraLight(settings: CameraLightSettings) {
+        appContext.dataStore.edit { it[KEY_CAMERA_LIGHT_JSON] = settings.toJson().toString() }
+    }
+
     suspend fun setChannelOrder(order: List<LightChannel>) {
         appContext.dataStore.edit { it[KEY_CHANNEL_ORDER] = LightChannel.encode(LightChannel.normalize(order)) }
     }
@@ -789,6 +805,7 @@ class AppStore private constructor(private val appContext: Context) {
             isOnlyWhenFaceDown = prefs[KEY_ONLY_WHEN_FACE_DOWN] ?: d.isOnlyWhenFaceDown,
             suppressDuringDnd = prefs[KEY_SUPPRESS_DND] ?: d.suppressDuringDnd,
             pocketMode = prefs[KEY_POCKET_MODE] ?: d.pocketMode,
+            cameraHold = prefs[KEY_CAMERA_HOLD] ?: d.cameraHold,
             quietHoursEnabled = prefs[KEY_QUIET_HOURS_ENABLED] ?: d.quietHoursEnabled,
             quietHoursStartMinutes = prefs[KEY_QUIET_HOURS_START] ?: d.quietHoursStartMinutes,
             quietHoursEndMinutes = prefs[KEY_QUIET_HOURS_END] ?: d.quietHoursEndMinutes,
@@ -882,6 +899,7 @@ class AppStore private constructor(private val appContext: Context) {
             battery = BatterySettings.fromJson(prefs[KEY_BATTERY_JSON]),
             gemini = GeminiSettings.fromJson(prefs[KEY_GEMINI_JSON]),
             dndIndicator = DndIndicatorSettings.fromJson(prefs[KEY_DND_INDICATOR_JSON]),
+            cameraLight = CameraLightSettings.fromJson(prefs[KEY_CAMERA_LIGHT_JSON]),
             channelOrder = readChannelOrder(prefs)
         )
     }
@@ -918,6 +936,8 @@ data class SettingsSnapshot(
     val isOnlyWhenFaceDown: Boolean,
     val suppressDuringDnd: Boolean,
     val pocketMode: Boolean,
+    // Everything but the recording light stays dark while a rear camera is open.
+    val cameraHold: Boolean,
     val quietHoursEnabled: Boolean,
     val quietHoursStartMinutes: Int,
     val quietHoursEndMinutes: Int,
@@ -1013,6 +1033,7 @@ data class SettingsSnapshot(
     val battery: BatterySettings,
     val gemini: GeminiSettings = GeminiSettings(),
     val dndIndicator: DndIndicatorSettings = DndIndicatorSettings(),
+    val cameraLight: CameraLightSettings = CameraLightSettings(),
     // Which channel goes over which on the ring, highest first.
     val channelOrder: List<LightChannel> = LightChannel.DEFAULT_ORDER
 ) {
@@ -1047,6 +1068,7 @@ val DEFAULT_SETTINGS_SNAPSHOT = SettingsSnapshot(
     isOnlyWhenFaceDown = false,
     suppressDuringDnd = false,
     pocketMode = true,
+    cameraHold = true,
     quietHoursEnabled = false,
     quietHoursStartMinutes = 22 * 60,
     quietHoursEndMinutes = 7 * 60,

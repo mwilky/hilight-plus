@@ -1095,8 +1095,20 @@ class DaemonBridge private constructor(private val app: Application) {
         }
     }
 
+    fun setCameraHoldEnabled(enabled: Boolean) {
+        runRemote("setCameraHoldEnabled") { it.setCameraHoldEnabled(enabled) }
+    }
+
     fun setRearCameraActive(active: Boolean) {
         runRemote("setRearCameraActive") { it.setRearCameraActive(active) }
+    }
+
+    fun startRecordingLight(pattern: String, color: Long, brightness: Float, speedMs: Long) {
+        runRemote("startRecordingLight") { it.startRecordingLight(pattern, color, brightness, speedMs) }
+    }
+
+    fun stopRecordingLight() {
+        runRemote("stopRecordingLight") { it.stopRecordingLight() }
     }
 
     fun setInPocket(inPocket: Boolean) {

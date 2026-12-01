@@ -5,14 +5,15 @@ Custom rear LED lighting for the Google Pixel 11 Pro.
 Pixel's built-in HiLight uses the rear lights for calls from favourites and Gemini's listening, thinking and replying states, and from Android 17 QPR2 for messages from favourites too. HiLight Plus replaces all of them. It takes over the eight LEDs behind the camera bar and lets you decide what they show: a colour and pattern per contact or app, your own looks for Gemini's states, a charging gauge, a low-battery warning, and rules for when they should stay dark. Everything runs on-device with no accounts and no analytics; the only network use is Google Play, for the purchase and the occasional rating prompt.
 
 <p align="center">
-  <img src="docs/screenshots/calls.png" width="12%" alt="Calls page with per-contact rules" />
-  <img src="docs/screenshots/rule-editor.png" width="12%" alt="Rule editor with pattern and colour pickers" />
-  <img src="docs/screenshots/text-rules.png" width="12%" alt="Text rule editor matching a notification title" />
-  <img src="docs/screenshots/channels.png" width="12%" alt="App rule's channel list with a channel switched off" />
-  <img src="docs/screenshots/split-ring.png" width="12%" alt="Multiple alerts set to split the lights" />
-  <img src="docs/screenshots/battery.png" width="12%" alt="Battery page with charging gauge preview" />
-  <img src="docs/screenshots/gemini.png" width="12%" alt="Gemini page with listening, thinking and replying states" />
-  <img src="docs/screenshots/dnd.png" width="12%" alt="Do Not Disturb page with its indicator and options" />
+  <img src="docs/screenshots/calls.png" width="11%" alt="Calls page with per-contact rules" />
+  <img src="docs/screenshots/rule-editor.png" width="11%" alt="Rule editor with pattern and colour pickers" />
+  <img src="docs/screenshots/text-rules.png" width="11%" alt="Text rule editor matching a notification title" />
+  <img src="docs/screenshots/channels.png" width="11%" alt="App rule's channel list with a channel switched off" />
+  <img src="docs/screenshots/split-ring.png" width="11%" alt="Multiple alerts set to split the lights" />
+  <img src="docs/screenshots/battery.png" width="11%" alt="Battery page with charging gauge preview" />
+  <img src="docs/screenshots/gemini.png" width="11%" alt="Gemini page with listening, thinking and replying states" />
+  <img src="docs/screenshots/dnd.png" width="11%" alt="Do Not Disturb page with its indicator and options" />
+  <img src="docs/screenshots/camera.png" width="11%" alt="Camera page with the recording indicator and its glare warning" />
 </p>
 
 ## Features
@@ -61,6 +62,16 @@ Pixel's built-in HiLight uses the rear lights for calls from favourites and Gemi
 - Follows the face-down and quiet-hours conditions, or its own. The indicator sits at the bottom of the Priority list, underneath everything else, unless moved up.
 - Goes dark by itself if the app stops confirming Do Not Disturb is still on, so it can't be left lit.
 
+**Camera**
+- An optional recording indicator that lights while you record video on a rear camera, so people being filmed can see the phone is recording. Off by default.
+- It lights one LED only, the one furthest from the lenses.
+- Four looks made for it: Dot (steady), Blink, Glow and Double beat, in any colour, with brightness (30% to start with) and speed settings.
+- The light sits next to the lenses, so it can show in the video as glare or a colour tint, mostly in low light. The Camera tab says so.
+- Recording is spotted from its sound: while a rear camera is open, an app recording audio with the camcorder source means video is being recorded. So it only shows for video recorded with sound.
+- Android itself mutes the rear lights while video records. The indicator is shown above that mute.
+- None of the conditions below apply to it: face down, Do Not Disturb, quiet hours and pocket mode don't hold it back. Pausing everything, or just Camera, keeps it dark.
+- It always goes dark when the camera closes, and by itself within 45 seconds if the app stops, so it can't be left lit.
+
 **Conditions**
 - Only light when the phone is face down.
 - The phone's motion sensors can stop sending readings to apps after hours of use, which only seems to happen on the Android 17 beta releases. Other apps, the camera included, are affected too, and only a restart fixes it. Face-down rules can't light while it lasts, so the app spots it and shows a notification and a card on Home telling you to restart the phone. Both clear once readings return.
@@ -68,14 +79,16 @@ Pixel's built-in HiLight uses the rear lights for calls from favourites and Gemi
 - Quiet hours the same every day, different at weekends, or set day by day with any day left out. An overnight window counts for the day it starts on.
 - Every rule can follow these defaults, always light, or opt out, and rules can carry their own quiet-hours window.
 - Pocket mode, on by default: the lights stay dark in a pocket or bag and come on once the phone is out. Lying face down never counts as a pocket, so face-down rules keep working. It applies to everything and can be turned off on the Settings page.
+- Camera in use, on by default: all lights stay dark while any app has a rear camera open, so they don't show in photos or video. The recording indicator still shows. Alerts held back light once the camera closes. With it turned off on the Settings page, other lights can show while the camera is open, though Android still blanks them during recording.
+- Pocket mode and Camera in use sit together under Always on the Settings page. They apply to all lights and rules can't override them.
 - Priority: the lights show one thing at a time, and a drag-to-reorder list decides which. Whichever is higher is shown. The default order is Incoming calls, During a call, Gemini, Notifications, Timers & progress, Battery, DND. If something higher is hidden by its own conditions, such as a call set to light only face down while the phone is face up, the next one down shows instead.
 
 **Pause**
-- A Pause lights tile in Quick Settings keeps the lights dark for a while: everything, or just calls, notifications, battery, Gemini or Do Not Disturb.
+- A Pause lights tile in Quick Settings keeps the lights dark for a while: everything, or just calls, notifications, battery, Gemini, Do Not Disturb or the camera's recording indicator.
 - Pause for 1 hour, 2 hours, until morning (when your quiet hours end, or 07:00) or until you resume. The sheet remembers your last choice.
 - While paused, the tile shows what's paused and until when, and a tap on it resumes. Home shows a card with the same details, what still lights, and Resume and Change buttons.
 - Notifications that arrive during a pause still queue, and light once it ends if they haven't been dismissed.
-- The lights also stay dark by themselves while any app has a rear camera open, so they can't tint photos or video. Alerts held back light once the camera closes.
+- The lights also stay dark by themselves while any app has a rear camera open, so they can't tint photos or video. Alerts held back light once the camera closes. Like pocket mode, this can be switched off on the Settings page.
 
 **Extras**
 - Live preview of the lights for every pattern, and a Test on LEDs button in each rule editor. Changing the pattern, colour, brightness or speed while a test plays restarts it with the new look.
@@ -113,7 +126,7 @@ Pixel's built-in HiLight uses the rear lights for calls from favourites and Gemi
 | Write secure settings | Granted by the daemon itself after the first connection, so the app can switch Wireless debugging on for a start (after a reboot, say), and off again straight after when USB debugging is on. From Android 17 QPR3 Beta 3, Android no longer accepts this for Wireless debugging; the daemon switches it instead, as described under Requirements |
 | Shizuku (optional) | Talk to the lights daemon over local Binder IPC, for people who start it through Shizuku |
 
-No camera permission is used either: Android tells every app when a camera opens and closes, which is all the app needs to keep the lights dark while a rear camera is in use. No phone-state or call-log permission is used: calls, cellular or app, ringing or under way, are recognised from the dialer's own call notification. Contacts and notification content never leave the device. The only network activity off the phone is Google Play, for the purchase and the in-app rating sheet; the Wireless debugging connection is to the phone itself. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full policy.
+No camera permission is used either: Android tells every app when a camera opens and closes, which is all the app needs to keep the lights dark while a rear camera is in use. No microphone permission is used for the recording indicator: Android tells every app which audio sources are being recorded, anonymised, and the app only checks whether the camcorder source is among them. It never hears any audio. No phone-state or call-log permission is used: calls, cellular or app, ringing or under way, are recognised from the dialer's own call notification. Contacts and notification content never leave the device. The only network activity off the phone is Google Play, for the purchase and the in-app rating sheet; the Wireless debugging connection is to the phone itself. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full policy.
 
 ## How it works
 
@@ -125,6 +138,8 @@ The app has two halves:
 Face-down detection reads the gravity sensor only while something is waiting to light, so there is no idle sensor cost. Gravity doesn't wake a sleeping phone, so it is paired with the wake-up tilt detector, which fires in the sensor hub when the phone turns and wakes the app to check. If several checks in a row get no gravity reading, the app treats the motion sensors as stalled, which only seems to happen on the Android 17 beta releases, and shows the restart notification and Home card until readings return.
 
 Pocket mode reads the wake-up proximity sensor, also only while something is waiting to light. Covered for a second while not lying flat face down counts as a pocket, and the daemon keeps the lights dark as it does for a rear camera; alerts stay queued. The During a call look is the exception, since a phone held to the ear covers the sensor too. Orientation is only watched while the sensor is covered, so a phone taken from a pocket and put face down lights again.
+
+The recording indicator comes from `VideoRecordingWatcher`, which listens to the audio service's recording callbacks. These report every app's recordings without a permission, and a recording with the camcorder source while a rear camera is open counts as video. Android mutes the rear lights during recording, so the daemon shows the indicator above that mute, and drops it within 45 seconds if the app stops confirming it.
 
 ## Building
 

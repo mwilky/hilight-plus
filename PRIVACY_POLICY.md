@@ -1,6 +1,6 @@
 # Privacy Policy for HiLight Plus
 
-**Last updated:** November 25, 2026
+**Last updated:** December 1, 2026
 
 **HiLight Plus** ("we", "our", or "the app") is developed by **mwilky**. We are committed to protecting your privacy. This Privacy Policy outlines how your information is handled when you use HiLight Plus.
 
@@ -43,10 +43,14 @@ HiLight Plus requests sensitive Android permissions solely to deliver real-time 
 - **Data Handling:** Each line is checked in memory and discarded straight away; nothing Gemini logs is stored or sent. Only the resulting state change (for example "listening") is noted in the debug log described in section 3. Turning Gemini lights off stops the reading.
 
 ### G. Whether a Rear Camera Is in Use (no extra permission)
-- **Purpose:** The LED ring surrounds the rear cameras, so it stays dark while any app is using one, rather than tint your photos or video. Android tells every app when each camera opens and closes, without a permission.
+- **Purpose:** The LED ring surrounds the rear cameras, so unless you switch this off it stays dark while any app is using one, rather than tint your photos or video. Android tells every app when each camera opens and closes, without a permission.
 - **Data Handling:** HiLight Plus never opens a camera and never sees any image. It only notes whether a rear camera is open, in memory; the debug log records when that changes.
 
-### H. Motion and Proximity Sensors (no extra permission)
+### H. Whether Video Is Being Recorded (no extra permission)
+- **Purpose:** With the recording indicator on, one of the lights shows while you record video on a rear camera, so people being filmed can see the phone is recording. Android tells every app which audio sources are being recorded, anonymised, without a permission. While a rear camera is open, a recording with the camcorder source means video is being recorded, so the indicator only shows for video recorded with sound.
+- **Data Handling:** HiLight Plus uses no microphone or camera permission and never hears any audio. It only notes whether a recording with the camcorder source is under way, in memory; the debug log records when recording starts and stops. Nothing is stored or sent.
+
+### I. Motion and Proximity Sensors (no extra permission)
 - **Purpose:** The gravity sensor tells whether the phone is lying face down, for the face-down condition. With pocket mode on, the proximity sensor tells whether the phone is in a pocket or bag, so the ring stays dark there. Both only run while something is waiting to light.
 - **Data Handling:** Readings are checked in memory and discarded; only whether the phone is face down or in a pocket is kept, and the debug log records when that changes. Nothing is stored or sent.
 

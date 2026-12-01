@@ -18,6 +18,7 @@ import com.mwilky.hilight.plus.core.PocketDetector
 import com.mwilky.hilight.plus.core.ProgressFill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -42,7 +43,18 @@ class LightController private constructor(private val app: Application) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     @Volatile
     private var lastDndActive = false
-    private val rearCamera = RearCameraWatcher(app) { daemon.setRearCameraActive(it) }
+    private val rearCamera = RearCameraWatcher(app) {
+        daemon.setRearCameraActive(it)
+        syncRecordingLight()
+    }
+    private val videoRecording = VideoRecordingWatcher(app) { syncRecordingLight() }
+
+    // The recording light's settings as last read, whether it's showing, and its heartbeat.
+    // Only touched on the main thread.
+    private var lastCameraLight = CameraLightSettings()
+    private var lastCameraLightEntitled = true
+    private var recordingLightOn = false
+    private var recordingHeartbeat: Job? = null
 
     private val dndReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -137,6 +149,7 @@ class LightController private constructor(private val app: Application) {
         )?.let { batteryReceiver.onReceive(app, it) }
 
         rearCamera.start(Handler(Looper.getMainLooper()))
+        videoRecording.start(Handler(Looper.getMainLooper()))
 
         DeviceOrientationDetector.onOrientationChanged = { faceDown ->
             daemon.setDeviceFaceDown(faceDown)
@@ -151,6 +164,11 @@ class LightController private constructor(private val app: Application) {
             daemon.setInPocket(PocketDetector.inPocket)
             daemon.setDndActive(lastDndActive)
             daemon.setRearCameraActive(rearCamera.inUse)
+            // A fresh daemon has no recording light; this sends it again if one should show.
+            scope.launch {
+                recordingLightOn = false
+                syncRecordingLight()
+            }
             NativeHiLightDetector.check(app)
             scope.launch { pushLiveConditions() }
         }
@@ -182,6 +200,11 @@ class LightController private constructor(private val app: Application) {
         scope.launch {
             store.pocketMode.collect { enabled ->
                 PocketDetector.setEnabled(app, enabled)
+            }
+        }
+        scope.launch {
+            store.cameraHold.collect { enabled ->
+                daemon.setCameraHoldEnabled(enabled)
             }
         }
         scope.launch {
@@ -264,6 +287,14 @@ class LightController private constructor(private val app: Application) {
                 daemon.setDndActive(lastDndActive)
                 syncDndOrientationMonitor()
             }
+        }
+        scope.launch {
+            combine(store.cameraLight, licensing.isEntitled) { settings, entitled -> settings to entitled }
+                .collect { (settings, entitled) ->
+                    lastCameraLight = settings
+                    lastCameraLightEntitled = entitled
+                    syncRecordingLight()
+                }
         }
         // Heartbeat: the daemon renders the battery layer indefinitely from its own cached
         // reading, so it treats silence as "the app is gone" and goes dark. Keep telling it we're
@@ -503,6 +534,7 @@ class LightController private constructor(private val app: Application) {
     private suspend fun pushLiveConditions() {
         daemon.setDndActive(lastDndActive)
         daemon.setDndSuppressEnabled(store.suppressDuringDnd.first())
+        daemon.setCameraHoldEnabled(store.cameraHold.first())
         daemon.setSplitRing(store.multiAlertMode.first() == MultiAlertMode.SPLIT)
         daemon.setSplitAnimation(store.splitAnimation.first())
         daemon.setSplitLook(store.splitLook.first())
@@ -626,6 +658,42 @@ class LightController private constructor(private val app: Application) {
     }
 
     /**
+     * Shows the recording light while a rear camera records video and the light is switched on,
+     * and takes it down the moment either stops. While it shows, the look is repeated every
+     * [RECORDING_HEARTBEAT_MS] so the daemon can tell this process is still here; the daemon also
+     * drops it by itself when the rear camera closes.
+     */
+    private fun syncRecordingLight() {
+        val show = lastCameraLight.enabled && lastCameraLightEntitled && rearCamera.inUse && videoRecording.recording
+        if (show) {
+            sendRecordingLight()
+            if (recordingHeartbeat?.isActive != true) {
+                recordingHeartbeat = scope.launch {
+                    while (isActive) {
+                        delay(RECORDING_HEARTBEAT_MS)
+                        sendRecordingLight()
+                    }
+                }
+            }
+        } else {
+            recordingHeartbeat?.cancel()
+            recordingHeartbeat = null
+            if (recordingLightOn) daemon.stopRecordingLight()
+        }
+        recordingLightOn = show
+    }
+
+    private fun sendRecordingLight() {
+        val settings = lastCameraLight
+        daemon.startRecordingLight(
+            pattern = settings.pattern.id,
+            color = settings.color,
+            brightness = settings.brightness,
+            speedMs = settings.pattern.speedMs(settings.speed, 1000L)
+        )
+    }
+
+    /**
      * Stops the call override without deleting pending notification alerts.
      */
     fun stopIncomingCallAlert() {
@@ -679,6 +747,9 @@ class LightController private constructor(private val app: Application) {
 
         // Well inside the daemon's staleness window, so ordinary jitter never trips it.
         private const val BATTERY_HEARTBEAT_MS = 60_000L
+
+        // A third of the daemon's [com.mwilky.hilight.plus.core.LightEngine.RECORDING_STALE_MS].
+        private const val RECORDING_HEARTBEAT_MS = 15_000L
 
         @Volatile
         private var instance: LightController? = null

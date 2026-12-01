@@ -51,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.AppLightFor
 import com.mwilky.hilight.plus.AppNotificationRule
 import com.mwilky.hilight.plus.BatterySettings
+import com.mwilky.hilight.plus.CameraLightSettings
 import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.GeminiState
 import com.mwilky.hilight.plus.ContactRule
@@ -131,6 +132,7 @@ fun HomeScreen(
     var isConfiguringFavouriteNotif by remember { mutableStateOf(false) }
     var geminiStateBeingEdited by remember { mutableStateOf<GeminiState?>(null) }
     var isConfiguringDndIndicator by remember { mutableStateOf(false) }
+    var isConfiguringCameraLight by remember { mutableStateOf(false) }
 
     // Pick Contact for Call
     val callContactPickerLauncher = rememberLauncherForActivityResult(
@@ -263,8 +265,37 @@ fun HomeScreen(
         onGeminiChange = viewModel::setGemini,
         onEditGeminiState = { geminiStateBeingEdited = it },
         onDndChange = viewModel::setDndIndicator,
-        onEditDndIndicator = { isConfiguringDndIndicator = true }
+        onEditDndIndicator = { isConfiguringDndIndicator = true },
+        onCameraChange = viewModel::setCameraLight,
+        onEditCameraLight = { isConfiguringCameraLight = true }
     )
+
+    if (isConfiguringCameraLight) {
+        val camera = state.cameraLight
+        CustomRuleDialog(
+            title = stringResource(R.string.dialog_configure_title, stringResource(R.string.camera_editor_title)),
+            initialColor = camera.color,
+            initialPattern = camera.pattern,
+            initialBrightness = camera.brightness,
+            initialSpeed = camera.speed,
+            showWhenSection = false,
+            patternGroups = PatternGroup.CAMERA_LIGHT,
+            renderer = renderer,
+            controller = controller,
+            onDismiss = { isConfiguringCameraLight = false },
+            onSave = { result ->
+                viewModel.setCameraLight(
+                    camera.copy(
+                        pattern = result.pattern,
+                        color = result.color,
+                        brightness = result.brightness,
+                        speed = result.speed
+                    )
+                )
+                isConfiguringCameraLight = false
+            }
+        )
+    }
 
     if (isConfiguringDndIndicator) {
         val dnd = state.dndIndicator
@@ -840,12 +871,15 @@ fun HomeContent(
     // Do Not Disturb
     onDndChange: (DndIndicatorSettings) -> Unit = {},
     onEditDndIndicator: () -> Unit = {},
+    // Camera
+    onCameraChange: (CameraLightSettings) -> Unit = {},
+    onEditCameraLight: () -> Unit = {},
     licenseStatus: Licensing.Status? = null,
     onBuy: () -> Unit = {},
     initialPage: Int = 0
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val pagerState = rememberPagerState(initialPage) { 5 }
+    val pagerState = rememberPagerState(initialPage) { 6 }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -1014,7 +1048,7 @@ fun HomeContent(
                             onEditState = onEditGeminiState,
                             renderer = renderer
                         )
-                        else -> HomeDndPage(
+                        4 -> HomeDndPage(
                             connectionState = connectionState,
                             connectionMethod = connectionMethod,
                             connectionError = connectionError,
@@ -1027,6 +1061,21 @@ fun HomeContent(
                             dnd = state.dndIndicator,
                             onDndChange = onDndChange,
                             onEditIndicator = onEditDndIndicator,
+                            renderer = renderer
+                        )
+                        else -> HomeCameraPage(
+                            connectionState = connectionState,
+                            connectionMethod = connectionMethod,
+                            connectionError = connectionError,
+                            onPauseConnection = onPauseConnection,
+                            onResumeConnection = onResumeConnection,
+                            onRequestShizukuPermission = onRequestShizukuPermission,
+                            onOpenShizukuApp = onOpenShizukuApp,
+                            onRestartApp = onRestartApp,
+                            onSetUpConnection = onSetUpConnection,
+                            camera = state.cameraLight,
+                            onCameraChange = onCameraChange,
+                            onEditLight = onEditCameraLight,
                             renderer = renderer
                         )
                     }
@@ -1052,7 +1101,8 @@ private fun HomePageToggle(
         Icons.Rounded.Notifications to R.string.home_tab_notifications,
         Icons.Rounded.BatteryChargingFull to R.string.home_tab_battery,
         Icons.Rounded.AutoAwesome to R.string.home_tab_gemini,
-        Icons.Rounded.DoNotDisturbOn to R.string.home_tab_dnd
+        Icons.Rounded.DoNotDisturbOn to R.string.home_tab_dnd,
+        Icons.Rounded.Videocam to R.string.home_tab_camera
     )
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
@@ -1340,6 +1390,12 @@ fun HomeScreenPreviewDnd() {
     HomeScreenPreviewContent(initialPage = 4, dndIndicator = DndIndicatorSettings(enabled = true))
 }
 
+@Preview(name = "Home Screen - Camera", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun HomeScreenPreviewCamera() {
+    HomeScreenPreviewContent(initialPage = 5, cameraLight = CameraLightSettings(enabled = true))
+}
+
 @Composable
 fun HomeScreenPreviewContent(
     hasCallRules: Boolean = false,
@@ -1352,6 +1408,7 @@ fun HomeScreenPreviewContent(
     splitLook: SplitLook = DEFAULT_SETTINGS_SNAPSHOT.splitLook,
     gemini: GeminiSettings = DEFAULT_SETTINGS_SNAPSHOT.gemini,
     dndIndicator: DndIndicatorSettings = DEFAULT_SETTINGS_SNAPSHOT.dndIndicator,
+    cameraLight: CameraLightSettings = DEFAULT_SETTINGS_SNAPSHOT.cameraLight,
     pause: PauseState? = null,
     pairingLost: Boolean = false,
     motionStalled: Boolean = false
@@ -1420,7 +1477,8 @@ fun HomeScreenPreviewContent(
                 splitAnimation = splitAnimation,
                 splitLook = splitLook,
                 gemini = gemini,
-                dndIndicator = dndIndicator
+                dndIndicator = dndIndicator,
+                cameraLight = cameraLight
             ),
             pause = pause,
             onToggleCallLights = {},

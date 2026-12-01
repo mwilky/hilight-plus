@@ -274,6 +274,39 @@ class PatternRenderer {
                 }
             }
 
+            "camera_dot" -> {
+                // The recording light: one steady LED, the one furthest from the lenses.
+                frame[cameraLed(count)] = scaleColor(baseColor, clampedBrightness.toDouble())
+            }
+
+            "camera_blink" -> {
+                // On for the first half of each loop, then out, like a camcorder's record light.
+                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                if (phase < 0.5) frame[cameraLed(count)] = scaleColor(baseColor, clampedBrightness.toDouble())
+            }
+
+            "camera_glow" -> {
+                // A slow swell that never quite goes out, so the light still reads as on.
+                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val k = (1.0 - cos(phase * 2.0 * PI)) / 2.0
+                frame[cameraLed(count)] = scaleColor(baseColor, (CAMERA_FLOOR + (1.0 - CAMERA_FLOOR) * k) * clampedBrightness)
+            }
+
+            "camera_heartbeat" -> {
+                // Two beats, the second softer, then a rest at the floor. Straight ramps keep it
+                // to a handful of keyframes on the hardware.
+                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val k = HEARTBEAT_KEYS.indexOfFirst { phase < it.first }.let { next ->
+                    if (next <= 0) CAMERA_FLOOR
+                    else {
+                        val (t0, v0) = HEARTBEAT_KEYS[next - 1]
+                        val (t1, v1) = HEARTBEAT_KEYS[next]
+                        v0 + (v1 - v0) * (phase - t0) / (t1 - t0)
+                    }
+                }
+                frame[cameraLed(count)] = scaleColor(baseColor, k * clampedBrightness)
+            }
+
             DND_FLASH_ON, DND_FLASH_OFF -> {
                 // Do Not Disturb turning on fills the ring clockwise from the top, then fades;
                 // turning off lights the whole ring, then empties it the other way. Played once.
@@ -533,6 +566,9 @@ class PatternRenderer {
         return frame
     }
 
+    /** The recording light's LED, the one furthest from the camera lenses. */
+    private fun cameraLed(count: Int): Int = CAMERA_LED.coerceAtMost(count - 1)
+
     /** The two LEDs of the Do Not Disturb sign's bar, at 3 and 9 o'clock. */
     private fun minusLeds(count: Int): IntArray = intArrayOf(count / 4, 3 * count / 4)
 
@@ -628,6 +664,15 @@ class PatternRenderer {
         private const val FLASH_ON_HOLD_END = 0.7
         private const val FLASH_OFF_FILL = 0.2
         private const val FLASH_OFF_DRAIN_START = 0.3
+
+        // The LED furthest from the lenses, found on the Pixel 11 Pro with the About screen's LED walk.
+        private const val CAMERA_LED = 2
+        // The glow and heartbeat never drop below this, so the light still reads as on between beats.
+        private const val CAMERA_FLOOR = 0.15
+        // The heartbeat's (share of the loop, level) keyframes, joined by straight ramps.
+        private val HEARTBEAT_KEYS = listOf(
+            0.0 to CAMERA_FLOOR, 0.08 to 1.0, 0.18 to 0.3, 0.26 to 0.8, 0.42 to CAMERA_FLOOR, 1.0 to CAMERA_FLOOR
+        )
 
         // Crescent brightness by steps from its middle LED; anything further is dark.
         private val CRESCENT_PROFILE = doubleArrayOf(1.0, 0.5, 0.15)

@@ -203,6 +203,19 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
         engine.setRearCameraActive(active)
     }
 
+    override fun setCameraHoldEnabled(enabled: Boolean) {
+        engine.setCameraHoldEnabled(enabled)
+    }
+
+    override fun startRecordingLight(pattern: String?, color: Long, brightness: Float, speedMs: Long) {
+        if (!entitled) return
+        engine.startRecordingLight(pattern ?: PatternMode.CAMERA_BLINK.id, color, brightness, speedMs)
+    }
+
+    override fun stopRecordingLight() {
+        engine.stopRecordingLight()
+    }
+
     override fun setInPocket(inPocket: Boolean) {
         engine.setInPocket(inPocket)
     }
@@ -538,6 +551,7 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
         if (!entitled) {
             engine.stopIncomingCall()
             engine.stopInCall()
+            engine.stopRecordingLight()
             engine.clearAlert()
         }
         applyGemini()

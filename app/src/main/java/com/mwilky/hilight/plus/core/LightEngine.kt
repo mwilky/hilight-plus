@@ -51,6 +51,9 @@ class LightEngine {
 
     // State
     private var sessionPriority = 10
+    // The priority the lights session is opened at: [sessionPriority], or above the camera's
+    // mute while the recording light shows.
+    private var openPriority = sessionPriority
     private var deviceFaceDown = false
     private var dndActive = false
     private var dndSuppressEnabled = false
@@ -64,6 +67,8 @@ class LightEngine {
     // The ring sits round the rear lenses, so while any app has a rear camera open it stays
     // dark, as if everything were paused, rather than tint photos or video.
     private var rearCameraActive = false
+    // Whether an open rear camera keeps everything but the recording light dark.
+    private var cameraHoldEnabled = true
     // Lit in a pocket or bag, the ring only glows through fabric, so it stays dark the same way.
     // Alerts keep waiting and show once the phone comes out.
     private var inPocket = false
@@ -126,6 +131,20 @@ class LightEngine {
     // once that stops (the app died mid-call), it goes dark by itself after [IN_CALL_STALE_MS].
     private var inCallAlert: IncomingCallAlert? = null
     private var inCallUpdatedAtMs = 0L
+
+    private data class RecordingLight(
+        val pattern: String,
+        val color: Long,
+        val brightness: Float,
+        val speedMs: Long,
+        val startedAtMs: Long
+    )
+
+    // The recording light, shown while a rear camera records video: the one thing that may light
+    // the ring while the camera is open. It goes when the camera closes, and the app repeats it as
+    // a heartbeat, so it also goes dark by itself after [RECORDING_STALE_MS] if the app dies.
+    private var recordingLight: RecordingLight? = null
+    private var recordingUpdatedAtMs = 0L
 
     private data class DirectAlert(
         val pattern: String,
@@ -397,6 +416,35 @@ class LightEngine {
             inCallAlert = next
             needsSessionReset = true
             DebugLog.i(TAG, "startInCall: pattern=$pattern, color=${hex(color)}, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode, quietHoursMode=$quietHoursMode")
+            wake()
+        }
+    }
+
+    /**
+     * Shows the recording light until [stopRecordingLight], the rear camera closing, or no repeat
+     * for [RECORDING_STALE_MS]. A repeat of the same look keeps its animation running.
+     */
+    fun startRecordingLight(pattern: String, color: Long, brightness: Float, speedMs: Long) {
+        synchronized(lock) {
+            val now = SystemClock.elapsedRealtime()
+            recordingUpdatedAtMs = now
+            val current = recordingLight
+            val next = RecordingLight(pattern, color, brightness, speedMs, current?.startedAtMs ?: now)
+            if (next == current) return
+            recordingLight = next
+            needsSessionReset = true
+            DebugLog.i(TAG, "startRecordingLight: pattern=$pattern, color=${hex(color)}")
+            wake()
+        }
+    }
+
+    fun stopRecordingLight() {
+        synchronized(lock) {
+            if (recordingLight == null) return
+            recordingLight = null
+            recordingUpdatedAtMs = 0L
+            DebugLog.i(TAG, "stopRecordingLight")
+            needsSessionReset = true
             wake()
         }
     }
@@ -724,10 +772,29 @@ class LightEngine {
         synchronized(lock) {
             if (rearCameraActive == active) return
             rearCameraActive = active
+            // Recording can't outlast the camera, so the light never waits on the app to say so.
+            if (!active && recordingLight != null) {
+                recordingLight = null
+                recordingUpdatedAtMs = 0L
+                DebugLog.i(TAG, "Rear camera closed: recording light off")
+            }
             onLiveConditionChanged()
             DebugLog.i(TAG, "setRearCameraActive: $active")
         }
     }
+
+    fun setCameraHoldEnabled(enabled: Boolean) {
+        synchronized(lock) {
+            if (cameraHoldEnabled == enabled) return
+            cameraHoldEnabled = enabled
+            onLiveConditionChanged()
+            DebugLog.i(TAG, "setCameraHoldEnabled: $enabled")
+        }
+    }
+
+    /** Everything but the recording light is held dark: a rear camera is open and the hold is on. */
+    private val cameraHeld: Boolean
+        get() = rearCameraActive && cameraHoldEnabled
 
     fun setInPocket(pocketed: Boolean) {
         synchronized(lock) {
@@ -738,7 +805,7 @@ class LightEngine {
         }
     }
 
-    private fun paused(feature: PauseFeature): Boolean = rearCameraActive || inPocket || pause?.pauses(feature) == true
+    private fun paused(feature: PauseFeature): Boolean = cameraHeld || inPocket || pause?.pauses(feature) == true
 
     private fun describePause(): String {
         val p = pause ?: return "none"
@@ -1000,6 +1067,7 @@ class LightEngine {
         nextTurnAtMs?.let { due = minOf(due, it) }
         countdown?.let { due = minOf(due, it.endsAtMs) }
         if (inCallAlert != null) due = minOf(due, maxOf(now, inCallUpdatedAtMs + IN_CALL_STALE_MS))
+        if (recordingLight != null) due = minOf(due, maxOf(now, recordingUpdatedAtMs + RECORDING_STALE_MS))
         fill?.let { due = minOf(due, maxOf(now, it.updatedAtMs + FILL_STALE_MS)) }
         nextCountdownStepAtMs?.let { due = minOf(due, maxOf(now, it)) }
         geminiState?.let { due = minOf(due, geminiStateSinceMs + GeminiLogParser.maxDurationMs(it)) }
@@ -1031,7 +1099,7 @@ class LightEngine {
     private fun showEffect(key: List<Any?>, iterations: Int = 0, build: () -> RingEffect) {
         framesDriving = false
         if (needsSessionReset || !lights.isSessionOpen) {
-            lights.openSession(sessionPriority)
+            lights.openSession(openPriority)
             needsSessionReset = false
             shownEffectKey = null
         }
@@ -1099,7 +1167,7 @@ class LightEngine {
             val inCall = inCallAlert
             // Held to the ear, the proximity sensor reads as a pocket, so pocket mode doesn't
             // apply here; the rear camera and a pause still do.
-            val inCallVisible = inCall != null && !rearCameraActive && pause?.pauses(PauseFeature.CALLS) != true &&
+            val inCallVisible = inCall != null && !cameraHeld && pause?.pauses(PauseFeature.CALLS) != true &&
                 alertVisible(
                     inCall.requiresFaceDown,
                     inCall.dndMode,
@@ -1108,6 +1176,21 @@ class LightEngine {
                     inCall.quietEndOverride,
                     nowMinutes
                 )
+
+            if (recordingLight != null && now - recordingUpdatedAtMs >= RECORDING_STALE_MS) {
+                recordingLight = null
+                DebugLog.w(TAG, "Recording light not repeated for ${RECORDING_STALE_MS / 1000}s; clearing it")
+            }
+            // Only while the rear camera is open, so a lost stop can't leave it lit. Pocket mode
+            // doesn't apply: a hand over the sensor while filming would read as a pocket.
+            val recording = recordingLight?.takeIf { rearCameraActive && pause?.pauses(PauseFeature.CAMERA) != true }
+            // While a video records, the camera service mutes the rear lights with a blank session
+            // at priority 1000, so the recording light opens its session above that.
+            val priority = if (recording != null) RECORDING_SESSION_PRIORITY else sessionPriority
+            if (priority != openPriority) {
+                openPriority = priority
+                needsSessionReset = true
+            }
 
             if (testAlert != null && now >= testAlert!!.expiresAtMs) {
                 testAlert = null
@@ -1224,6 +1307,16 @@ class LightEngine {
                 elapsedMs = now - test.startedAtMs
                 effectKey = listOf("test", test)
                 effectRemainingMs = test.expiresAtMs - now
+            } else if (recording != null) {
+                // Goes over every channel: anything else showing with the camera open would be in
+                // the shot next to it.
+                reason = "recording ${recording.pattern} ${hex(recording.color)}"
+                currentPattern = recording.pattern
+                currentColor = recording.color
+                currentBrightness = recording.brightness
+                currentSpeed = recording.speedMs
+                elapsedMs = now - recording.startedAtMs
+                effectKey = listOf("recording", recording)
             } else if (dndShow is DndShow.Flash) {
                 // The on/off flash is the answer to the user switching DND, and only lasts a
                 // moment, so it goes over every channel; whatever it covered carries on once
@@ -1432,7 +1525,7 @@ class LightEngine {
                 }
                 shownEffectKey = null
                 if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(sessionPriority)
+                    lights.openSession(openPriority)
                     needsSessionReset = false
                 }
                 lights.pushFrame(ProgressFill.frame(fillShown.fraction, fillShown.color, fillShown.brightness, now, count))
@@ -1460,7 +1553,7 @@ class LightEngine {
                 }
                 shownEffectKey = null
                 if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(sessionPriority)
+                    lights.openSession(openPriority)
                     needsSessionReset = false
                 }
                 lights.pushFrame(CountdownRing.frame(total, remaining, count))
@@ -1522,7 +1615,7 @@ class LightEngine {
 
             if (renderBattery && battery != null) {
                 if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(sessionPriority)
+                    lights.openSession(openPriority)
                     needsSessionReset = false
                 }
                 val frame = renderer.renderBatteryFrame(
@@ -1545,7 +1638,7 @@ class LightEngine {
 
             if (splitColors != null) {
                 if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(sessionPriority)
+                    lights.openSession(openPriority)
                     needsSessionReset = false
                 }
                 lights.pushFrame(
@@ -1570,7 +1663,7 @@ class LightEngine {
 
             // Force session acquisition if requested or if not currently open
             if (needsSessionReset || !lights.isSessionOpen) {
-                lights.openSession(sessionPriority)
+                lights.openSession(openPriority)
                 needsSessionReset = false
             }
 
@@ -1625,7 +1718,8 @@ class LightEngine {
             appendLine("route=${if (framesDriving) "frames" else "effects"}, effectsSupported=${lights.supportsEffects}, effectsFailed=$effectsFailed, period=${lights.effectPeriodMs}ms, showing=${shownEffectKey?.let { shownEffectInfo }}")
             appendLine("channels=${LightChannel.encode(channelOrder)}")
             appendLine("faceDown=$deviceFaceDown, dndActive=$dndActive, dndSuppress=$dndSuppressEnabled, quietHours=$quietHoursEnabled ${describeQuietWeek()}, splitRing=$splitRing (${splitAnimation.id}, $splitLook, speed $splitSpeed, announceNew=$splitAnnounceNew${splitIntro?.let { ", announcing ${it.key}" } ?: ""})")
-            appendLine("pause=${describePause()}, rearCamera=$rearCameraActive, inPocket=$inPocket")
+            appendLine("pause=${describePause()}, rearCamera=$rearCameraActive, cameraHold=$cameraHoldEnabled, inPocket=$inPocket")
+            appendLine("recording=${recordingLight?.let { "${it.pattern} ${hex(it.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - recordingUpdatedAtMs) / 1000}s ago" }}")
             appendLine("test=${testAlert?.let { "${it.pattern} ${hex(it.color)}, ${it.expiresAtMs - now}ms left" }}")
             appendLine("gemini=${if (geminiEnabled) "on, ${geminiState?.id ?: "idle"}${geminiState?.let { ", for ${(now - geminiStateSinceMs) / 1000}s" } ?: ""}, looks=${geminiLooks.map { "${it.key.id}:${it.value.pattern}" }}" else "off"}")
             val dndAge = if (dndStateUpdatedAtMs == 0L) "never" else "${(now - dndStateUpdatedAtMs) / 1000}s ago"
@@ -1870,5 +1964,13 @@ class LightEngine {
 
         // Three missed heartbeats from the app while a call is under way.
         const val IN_CALL_STALE_MS = 3 * 60_000L
+
+        // Three missed heartbeats from the app while recording. Short, as a light left on by a
+        // dead app would show in whatever is filmed next.
+        const val RECORDING_STALE_MS = 45_000L
+
+        // One above the blank session the camera service puts over the rear lights while
+        // recording (LightsService.setMutedState), so only the recording light gets through.
+        const val RECORDING_SESSION_PRIORITY = 1001
     }
 }

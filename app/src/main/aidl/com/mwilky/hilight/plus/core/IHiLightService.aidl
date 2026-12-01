@@ -81,4 +81,12 @@ interface IHiLightService {
     // quietStart and quietEnd are -1 for none.
     void startInCall(String pattern, long color, float brightness, long speedMs, boolean requiresFaceDown, String dndMode, String quietHoursMode, int quietStartMinutes, int quietEndMinutes);
     void stopInCall();
+    // The recording light, shown while a rear camera records video, until stopRecordingLight or
+    // the rear camera closes. No conditions apply but a pause. The app repeats it every 15 seconds;
+    // with no repeat for 45 it goes dark by itself.
+    void startRecordingLight(String pattern, long color, float brightness, long speedMs);
+    void stopRecordingLight();
+    // Whether everything but the recording light stays dark while a rear camera is open. On
+    // until the app says otherwise; setRearCameraActive is still sent either way.
+    void setCameraHoldEnabled(boolean enabled);
 }

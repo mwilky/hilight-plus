@@ -26,6 +26,15 @@ class PatternGroupTest {
     }
 
     @Test
+    fun cameraLooksAreOnlyOfferedToTheRecordingLight() {
+        val cameraLooks = PatternMode.entries.filter { it.id.startsWith("camera_") }
+        val elsewhere = (PatternGroup.RULES + PatternGroup.DND_INDICATOR).flatMap { it.patterns }
+        assertTrue(cameraLooks.isNotEmpty())
+        cameraLooks.forEach { assertFalse("$it offered elsewhere", it in elsewhere) }
+        assertEquals(PatternGroup.CAMERA, PatternGroup.CAMERA_LIGHT.first())
+    }
+
+    @Test
     fun theDndIndicatorCanStillPickAnyRulePattern() {
         val forDnd = PatternGroup.DND_INDICATOR.flatMap { it.patterns }.toSet()
         assertTrue(forDnd.containsAll(PatternGroup.RULES.flatMap { it.patterns }))

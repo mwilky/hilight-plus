@@ -26,7 +26,12 @@ enum class PatternMode(val id: String, val titleRes: Int) {
     DND_SLEEP("dnd_sleep", R.string.pattern_dnd_sleep),
     DND_SNOOZE("dnd_snooze", R.string.pattern_dnd_snooze),
     DND_GLANCE("dnd_glance", R.string.pattern_dnd_glance),
-    DND_DRIFT("dnd_drift", R.string.pattern_dnd_drift);
+    DND_DRIFT("dnd_drift", R.string.pattern_dnd_drift),
+    // One LED, the one furthest from the lenses, for the recording light; only offered there.
+    CAMERA_DOT("camera_dot", R.string.pattern_camera_dot),
+    CAMERA_BLINK("camera_blink", R.string.pattern_camera_blink),
+    CAMERA_GLOW("camera_glow", R.string.pattern_camera_glow),
+    CAMERA_HEARTBEAT("camera_heartbeat", R.string.pattern_camera_heartbeat);
 
     /** Patterns that draw their own fixed colours, so a rule's colour has no effect on them. */
     val hasFixedColors: Boolean
@@ -34,7 +39,7 @@ enum class PatternMode(val id: String, val titleRes: Int) {
 
     /** Patterns that change over time, so a speed applies to them. */
     val moves: Boolean
-        get() = this != OFF && this != SOLID && this != DND_MINUS && this != DND_CRESCENT
+        get() = this != OFF && this != SOLID && this != DND_MINUS && this != DND_CRESCENT && this != CAMERA_DOT
 
     /** [speedMs] at [speed] times the pattern's own pace. */
     fun speedMs(speed: Float, fallback: Long = 1000L): Long =
@@ -58,6 +63,10 @@ enum class PatternMode(val id: String, val titleRes: Int) {
         DND_SNOOZE -> 6000L
         DND_GLANCE -> 10_000L
         DND_DRIFT -> 16_000L
+        // A camcorder's record light blinks about once a second.
+        CAMERA_BLINK -> 1000L
+        CAMERA_GLOW -> 2400L
+        CAMERA_HEARTBEAT -> 1600L
         else -> fallback
     }
 }
@@ -817,6 +826,52 @@ data class DndIndicatorSettings(
 }
 
 private const val DEFAULT_DND_COLOR = 0xFF8A2BE2L
+
+/**
+ * Lighting the ring while a rear camera records video, so people being filmed can see it. The
+ * lights sit round the lenses and can show in the footage, so it's off until switched on, and
+ * starts dim on a single LED. Edited in the usual rule editor without its conditions: the light
+ * is for the people in front of the camera, so it shows whenever recording does. A single global
+ * config, like [DndIndicatorSettings].
+ */
+data class CameraLightSettings(
+    val enabled: Boolean = false,
+    val pattern: PatternMode = PatternMode.CAMERA_BLINK,
+    val color: Long = DEFAULT_CAMERA_COLOR,
+    val brightness: Float = DEFAULT_CAMERA_BRIGHTNESS,
+    val speed: Float = DEFAULT_SPEED
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("enabled", enabled)
+        putSharedRuleFields(
+            color, pattern, true, FaceDownMode.ALWAYS, DndMode.ALWAYS, QuietHoursMode.ALWAYS,
+            null, null, brightness, speed
+        )
+    }
+
+    companion object {
+        fun fromJson(raw: String?): CameraLightSettings {
+            if (raw.isNullOrBlank()) return CameraLightSettings()
+            return try {
+                val json = JSONObject(raw)
+                val d = CameraLightSettings()
+                val shared = json.readSharedRuleFields(d.color)
+                CameraLightSettings(
+                    enabled = json.optBoolean("enabled", d.enabled),
+                    pattern = if (json.has("pattern")) shared.pattern else d.pattern,
+                    color = shared.color,
+                    brightness = if (json.has("brightness")) shared.brightness else d.brightness,
+                    speed = shared.speed
+                )
+            } catch (_: Exception) {
+                CameraLightSettings()
+            }
+        }
+    }
+}
+
+private const val DEFAULT_CAMERA_COLOR = 0xFFEA4335L
+private const val DEFAULT_CAMERA_BRIGHTNESS = 0.3f
 
 /**
  * The pattern/color/enable/condition fields every rule type shares, read and written
