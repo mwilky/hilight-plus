@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "com.mwilky.hilight.plus"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.mwilky.hilight.plus"
