@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
@@ -85,6 +87,8 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
     val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
+    val licenseStatus by controller.licensing.status.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
 
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
@@ -209,6 +213,9 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
             Toast.makeText(context, R.string.about_debug_log_reset_started, Toast.LENGTH_SHORT).show()
         },
         onRate = { ReviewPrompt.openListing(context) },
+        backupUnlocked = licenseStatus.purchased,
+        unlockPrice = licenseStatus.priceText,
+        onUnlock = { activity?.let { controller.licensing.purchase(it) } },
         onBackUp = { backupLauncher.launch("hilight-plus-settings-${LocalDate.now()}.json") },
         // Not only JSON: some file pickers don't tag a .json file as JSON.
         onRestore = { restoreLauncher.launch(arrayOf(BACKUP_MIME_TYPE, "application/octet-stream", "text/plain")) }
@@ -270,6 +277,9 @@ fun AboutContent(
     onClearLog: () -> Unit,
     onResetLights: () -> Unit,
     onRate: () -> Unit = {},
+    backupUnlocked: Boolean = true,
+    unlockPrice: String? = null,
+    onUnlock: () -> Unit = {},
     onBackUp: () -> Unit,
     onRestore: () -> Unit
 ) {
@@ -469,7 +479,13 @@ fun AboutContent(
 
                 RuleGroupHeader(stringResource(R.string.about_backup_header))
 
-                BackupCard(onBackUp = onBackUp, onRestore = { confirmRestore = true })
+                BackupCard(
+                    unlocked = backupUnlocked,
+                    unlockPrice = unlockPrice,
+                    onUnlock = onUnlock,
+                    onBackUp = onBackUp,
+                    onRestore = { confirmRestore = true }
+                )
 
                 RuleGroupHeader(stringResource(R.string.about_debug_log_header))
 
@@ -589,18 +605,37 @@ private fun DebugLogCard(
     }
 }
 
-/** Saves the settings to a file and restores them, in the same card and button style as the log. */
+/**
+ * Saves the settings to a file and restores them, in the same card and button style as the log.
+ * Full version only: until the purchase is owned (trial included), the buttons become Unlock.
+ */
 @Composable
-private fun BackupCard(onBackUp: () -> Unit, onRestore: () -> Unit) {
+private fun BackupCard(
+    unlocked: Boolean,
+    unlockPrice: String?,
+    onUnlock: () -> Unit,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit
+) {
     ExpressiveStatusCard(
         title = stringResource(R.string.about_backup_title),
-        subtitle = stringResource(R.string.about_backup_desc),
+        subtitle = stringResource(if (unlocked) R.string.about_backup_desc else R.string.about_backup_desc_locked),
         icon = Icons.Rounded.SettingsBackupRestore,
-        statusText = stringResource(R.string.about_backup_status),
+        statusText = stringResource(if (unlocked) R.string.about_backup_status else R.string.about_backup_status_locked),
         accentColor = MaterialTheme.colorScheme.primary,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
+        if (!unlocked) {
+            Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                ButtonLabel(
+                    Icons.Rounded.WorkspacePremium,
+                    if (unlockPrice != null) stringResource(R.string.license_btn_buy_price, unlockPrice)
+                    else stringResource(R.string.license_btn_buy)
+                )
+            }
+            return@ExpressiveStatusCard
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
                 ButtonLabel(Icons.Rounded.Restore, stringResource(R.string.about_backup_restore))

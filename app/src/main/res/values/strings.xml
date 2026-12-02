@@ -590,6 +590,8 @@
     <string name="about_backup_title">Settings backup</string>
     <string name="about_backup_status">Rules &amp; settings</string>
     <string name="about_backup_desc">Save your rules and settings to a file, then restore them after reinstalling, or on a test build. Your purchase isn\'t included: Google Play restores it with your account. After a reinstall, the connection to the lights needs setting up again.</string>
+    <string name="about_backup_status_locked">Full version</string>
+    <string name="about_backup_desc_locked">Save your rules and settings to a file, then restore them whenever you need to. Backup comes with the full version, a one-off purchase.</string>
     <string name="about_backup_save">Back up</string>
     <string name="about_backup_restore">Restore</string>
     <string name="about_backup_saved">Settings backed up</string>

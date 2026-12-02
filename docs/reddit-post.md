@@ -79,7 +79,7 @@ And best of all, no root and no Shizuku needed!
 * Sort rule lists by first name, last name or app name.
 * Guided onboarding that ticks each setting off as you flip it, with a notification that follows you into Settings for the pairing step.
 * Debug log you can share if something goes wrong (contact names are left out).
-* Back up and restore your rules to a file.
+* Back up and restore your rules to a file once you've bought the full version.
 * Reset lights button for stuck lights, and an automatic check on unlock.
 
 **Requirements**
