@@ -1,6 +1,5 @@
-• New Camera tab: an optional light comes on while you record video on a rear camera, so people being filmed can see it. Off by default.
+• New Camera tab: an optional light comes on while you record video on a rear camera, so people being filmed can see it. It uses the LED furthest from the lenses to limit glare. Off by default.
 • New "Camera in use" setting keeps the other lights dark while a rear camera is open. On by default.
 • Pause can now pause the camera light too.
 • Pocket mode and Camera in use now sit together under Always in Settings.
-• Page descriptions now share one look.
 • Backup and restore on About now needs the full version.

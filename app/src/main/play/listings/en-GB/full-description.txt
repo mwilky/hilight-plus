@@ -33,7 +33,7 @@ DO NOT DISTURB
 Show at a glance that Do Not Disturb is on, with six calm looks of its own, and an optional sweep round the lights as it turns on and off.
 
 CAMERA
-A light that shows you're filming. One light comes on while video records on a rear camera, so people being filmed can see it. Off by default, with four looks of its own. It sits next to the lenses, so it can show in the footage, and it only shows for video recorded with sound.
+A light that shows you're filming. One light comes on while video records on a rear camera, so people being filmed can see it. Off by default, with four looks of its own. It uses the LED furthest from the lenses to limit glare in the footage, and only shows for video recorded with sound.
 
 CONDITIONS
 • Pocket mode: stays dark in a pocket or bag and lights once the phone is out
