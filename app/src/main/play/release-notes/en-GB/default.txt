@@ -1,5 +1,6 @@
-• During a call: the lights can show while you're on a phone or app call. Turn it on under Active calls on the Calls page.
-• Multiple alerts set to "Newest only" can now keep the lights on until you dismiss the notification.
-• The Conditions page is now called Settings.
-• New look: tinted page headers, a sliding navigation pill and smoother page and list animations.
-• Fixed the tapped tab flashing before its highlight arrived.
+• New Camera tab: an optional light comes on while you record video on a rear camera, so people being filmed can see it. Off by default.
+• New "Camera in use" setting keeps the other lights dark while a rear camera is open. On by default.
+• Pause can now pause the camera light too.
+• Pocket mode and Camera in use now sit together under Always in Settings.
+• Page descriptions now share one look.
+• Backup and restore on About now needs the full version.

@@ -32,8 +32,12 @@ BATTERY
 DO NOT DISTURB
 Show at a glance that Do Not Disturb is on, with six calm looks of its own, and an optional sweep round the lights as it turns on and off.
 
+CAMERA
+A light that shows you're filming. One light comes on while video records on a rear camera, so people being filmed can see it. Off by default, with four looks of its own. It sits next to the lenses, so it can show in the footage, and it only shows for video recorded with sound.
+
 CONDITIONS
 • Pocket mode: stays dark in a pocket or bag and lights once the phone is out
+• Camera in use: stays dark while a rear camera is open, so the lights don't show in photos or video
 • Only light when the phone is face down
 • Stay dark during Do Not Disturb or quiet hours
 • Quiet hours the same every day, different at weekends, or set day by day
@@ -43,6 +47,9 @@ CONDITIONS
 
 SETUP
 No root and no Shizuku needed. HiLight Plus pairs once with your phone's own Wireless debugging, and guided setup walks you through it. After that it reconnects by itself, even after a restart. Shizuku is still supported if you already use it. Developer options needs to stay on.
+
+BACKUP
+Save your rules and settings to a file and restore them after a reinstall. Part of the full version.
 
 PRIVACY
 Everything runs on your phone. No accounts, no analytics, no ads. Contacts and notifications are read on the device to match your rules and never leave it.
