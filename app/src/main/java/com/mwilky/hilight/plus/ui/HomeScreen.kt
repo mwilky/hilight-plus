@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import com.mwilky.hilight.plus.GeminiState
 import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.DEFAULT_SETTINGS_SNAPSHOT
 import com.mwilky.hilight.plus.DndIndicatorSettings
+import com.mwilky.hilight.plus.DndMode
 import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.Licensing
 import com.mwilky.hilight.plus.MessageContactRule
@@ -77,6 +79,7 @@ import com.mwilky.hilight.plus.enabledPauseFeatures
 import com.mwilky.hilight.plus.PatternMode
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.RuleSort
+import com.mwilky.hilight.plus.RuleStyle
 import com.mwilky.hilight.plus.SettingsSnapshot
 import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.SplitAnimation
@@ -127,30 +130,10 @@ fun HomeScreen(
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
 
-    var callRuleBeingEdited by rememberSaveable(
-        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { ContactRule.fromJson(JSONObject(it)) })
-    ) { mutableStateOf<ContactRule?>(null) }
-    var isConfiguringFavouriteCalls by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringOtherContacts by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringUnknownNumbers by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringMissedCalls by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringInCall by rememberSaveable { mutableStateOf(false) }
-
-    var msgRuleBeingEdited by rememberSaveable(
-        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { MessageContactRule.fromJson(JSONObject(it)) })
-    ) { mutableStateOf<MessageContactRule?>(null) }
-    var appRuleBeingEdited by rememberSaveable(
-        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { AppNotificationRule.fromJson(JSONObject(it)) })
-    ) { mutableStateOf<AppNotificationRule?>(null) }
-    var textRuleBeingEdited by rememberSaveable(
-        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { TextNotificationRule.fromJson(JSONObject(it)) })
-    ) { mutableStateOf<TextNotificationRule?>(null) }
+    var editingTarget by rememberSaveable(stateSaver = EditingTargetSaver) {
+        mutableStateOf<EditingTarget?>(null)
+    }
     var isPickingApp by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringDefaultNotif by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringFavouriteNotif by rememberSaveable { mutableStateOf(false) }
-    var geminiStateBeingEdited by rememberSaveable { mutableStateOf<GeminiState?>(null) }
-    var isConfiguringDndIndicator by rememberSaveable { mutableStateOf(false) }
-    var isConfiguringCameraLight by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     // Pick Contact for Call
@@ -161,7 +144,7 @@ fun HomeScreen(
             scope.launch {
                 val contactName = withContext(Dispatchers.IO) { resolveContactName(context, contactUri) }
                 if (contactName != null) {
-                    callRuleBeingEdited = state.contactRules.firstOrNull {
+                    val rule = state.contactRules.firstOrNull {
                         it.name.equals(contactName, ignoreCase = true)
                     } ?: ContactRule(
                         id = UUID.randomUUID().toString(),
@@ -169,6 +152,7 @@ fun HomeScreen(
                         color = 0xFFEA4335,
                         pattern = PatternMode.PULSE
                     )
+                    editingTarget = EditingTarget.CallContact(rule)
                 }
             }
         }
@@ -182,7 +166,7 @@ fun HomeScreen(
             scope.launch {
                 val contactName = withContext(Dispatchers.IO) { resolveContactName(context, contactUri) }
                 if (contactName != null) {
-                    msgRuleBeingEdited = state.messageContactRules.firstOrNull {
+                    val rule = state.messageContactRules.firstOrNull {
                         it.name.equals(contactName, ignoreCase = true)
                     } ?: MessageContactRule(
                         id = UUID.randomUUID().toString(),
@@ -190,6 +174,7 @@ fun HomeScreen(
                         color = 0xFF00E5FF,
                         pattern = PatternMode.PULSE
                     )
+                    editingTarget = EditingTarget.MessageContact(rule)
                 }
             }
         }
@@ -236,19 +221,19 @@ fun HomeScreen(
         onChangePause = { context.startActivity(PauseActivity.intent(context)) },
         onToggleCallLights = viewModel::setCallLightsEnabled,
         onToggleFavouriteCalls = viewModel::setFavouriteCallsEnabled,
-        onEditFavouriteCalls = { isConfiguringFavouriteCalls = true },
+        onEditFavouriteCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_CALLS) },
         onToggleOtherContacts = viewModel::setOtherContactsEnabled,
-        onEditOtherContacts = { isConfiguringOtherContacts = true },
+        onEditOtherContacts = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.OTHER_CONTACTS) },
         onToggleUnknownNumbers = viewModel::setUnknownNumbersEnabled,
-        onEditUnknownNumbers = { isConfiguringUnknownNumbers = true },
+        onEditUnknownNumbers = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.UNKNOWN_NUMBERS) },
         onToggleMissedCalls = viewModel::setMissedCallsEnabled,
-        onEditMissedCalls = { isConfiguringMissedCalls = true },
+        onEditMissedCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.MISSED_CALLS) },
         onToggleInCall = viewModel::setInCallEnabled,
-        onEditInCall = { isConfiguringInCall = true },
+        onEditInCall = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.IN_CALL) },
         onToggleCallContactRule = { rule, isEnabled ->
             viewModel.saveContactRule(rule.copy(isEnabled = isEnabled))
         },
-        onEditCallContactRule = { rule -> callRuleBeingEdited = rule },
+        onEditCallContactRule = { rule -> editingTarget = EditingTarget.CallContact(rule) },
         onDeleteCallContactRule = viewModel::deleteContactRule,
         onChangeCallRuleSort = viewModel::setCallRuleSort,
         onAddCallContact = { callContactPickerLauncher.launch(null) },
@@ -262,56 +247,208 @@ fun HomeScreen(
         onTestSplit = controller::testSplit,
         onCancelLedTest = controller::cancelTestPattern,
         onToggleFavouriteNotif = viewModel::setFavouriteNotifEnabled,
-        onEditFavouriteNotif = { isConfiguringFavouriteNotif = true },
+        onEditFavouriteNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_NOTIF) },
         onToggleDefaultNotif = viewModel::setDefaultNotifEnabled,
-        onEditDefaultNotif = { isConfiguringDefaultNotif = true },
+        onEditDefaultNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.DEFAULT_NOTIF) },
         onToggleMessageRule = { rule, isEnabled ->
             viewModel.saveMessageContactRule(rule.copy(isEnabled = isEnabled))
         },
-        onEditMessageRule = { rule -> msgRuleBeingEdited = rule },
+        onEditMessageRule = { rule -> editingTarget = EditingTarget.MessageContact(rule) },
         onDeleteMessageRule = viewModel::deleteMessageContactRule,
         onChangeMessageRuleSort = viewModel::setMessageRuleSort,
         onAddMessageContact = { msgContactPickerLauncher.launch(null) },
         onToggleAppRule = { rule, isEnabled ->
             viewModel.saveAppRule(rule.copy(isEnabled = isEnabled))
         },
-        onEditAppRule = { rule -> appRuleBeingEdited = rule },
+        onEditAppRule = { rule -> editingTarget = EditingTarget.AppRule(rule) },
         onDeleteAppRule = viewModel::deleteAppRule,
         onChangeAppRuleSort = viewModel::setAppRuleSort,
         onAddApp = { isPickingApp = true },
         onToggleTextRule = { rule, isEnabled ->
             viewModel.saveTextRule(rule.copy(isEnabled = isEnabled))
         },
-        onEditTextRule = { rule -> textRuleBeingEdited = rule },
+        onEditTextRule = { rule -> editingTarget = EditingTarget.TextRule(rule) },
         onDeleteTextRule = viewModel::deleteTextRule,
         onAddTextRule = {
-            textRuleBeingEdited = TextNotificationRule(id = UUID.randomUUID().toString(), match = TextMatch())
+            editingTarget = EditingTarget.TextRule(
+                TextNotificationRule(id = UUID.randomUUID().toString(), match = TextMatch())
+            )
         },
         onBatteryChange = viewModel::setBattery,
         renderer = renderer,
         onGeminiChange = viewModel::setGemini,
-        onEditGeminiState = { geminiStateBeingEdited = it },
+        onEditGeminiState = { editingTarget = EditingTarget.Gemini(it) },
         onDndChange = viewModel::setDndIndicator,
-        onEditDndIndicator = { isConfiguringDndIndicator = true },
+        onEditDndIndicator = { editingTarget = EditingTarget.DndIndicator },
         onCameraChange = viewModel::setCameraLight,
-        onEditCameraLight = { isConfiguringCameraLight = true }
+        onEditCameraLight = { editingTarget = EditingTarget.CameraLight }
     )
 
-    if (isConfiguringCameraLight) {
-        val camera = state.cameraLight
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, stringResource(R.string.camera_editor_title)),
-            initialColor = camera.color,
-            initialPattern = camera.pattern,
-            initialBrightness = camera.brightness,
-            initialSpeed = camera.speed,
-            showWhenSection = false,
-            patternGroups = PatternGroup.CAMERA_LIGHT,
+    // App Picker Dialog (Android 11+ compliant launcher query + icons)
+    if (isPickingApp) {
+        AppPickerDialog(
+            context = context,
+            alreadyAdded = state.appRules.map { it.packageName }.toSet(),
+            onDismiss = { isPickingApp = false },
+            onAppSelected = { pkg, name ->
+                isPickingApp = false
+                scope.launch {
+                    val autoColor = withContext(Dispatchers.IO) {
+                        com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, pkg)
+                    }
+                    editingTarget = EditingTarget.AppRule(
+                        AppNotificationRule(
+                            packageName = pkg,
+                            appName = name,
+                            color = autoColor,
+                            pattern = PatternMode.PULSE,
+                            isAutoColor = true
+                        )
+                    )
+                }
+            }
+        )
+    }
+
+    editingTarget?.let { target ->
+        HomeRuleEditorDialog(
+            target = target,
+            state = state,
+            viewModel = viewModel,
             renderer = renderer,
             isConnected = connectionState == DaemonBridge.State.CONNECTED,
             onTestPattern = controller::testPattern,
             onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringCameraLight = false },
+            onDismiss = { editingTarget = null }
+        )
+    }
+}
+
+private sealed interface EditingTarget {
+    data object CameraLight : EditingTarget
+    data object DndIndicator : EditingTarget
+    data class Gemini(val state: GeminiState) : EditingTarget
+    data class CallContact(val rule: ContactRule) : EditingTarget
+    data class BuiltIn(val style: BuiltInStyle) : EditingTarget
+    data class MessageContact(val rule: MessageContactRule) : EditingTarget
+    data class AppRule(val rule: AppNotificationRule) : EditingTarget
+    data class TextRule(val rule: TextNotificationRule) : EditingTarget
+}
+
+private val EditingTargetSaver: Saver<EditingTarget?, Any> = listSaver(
+    save = { target ->
+        when (target) {
+            null -> emptyList()
+            EditingTarget.CameraLight -> listOf("camera")
+            EditingTarget.DndIndicator -> listOf("dnd")
+            is EditingTarget.Gemini -> listOf("gemini", target.state.name)
+            is EditingTarget.CallContact -> listOf("call", target.rule.toJson().toString())
+            is EditingTarget.BuiltIn -> listOf("builtin", target.style.name)
+            is EditingTarget.MessageContact -> listOf("msg", target.rule.toJson().toString())
+            is EditingTarget.AppRule -> listOf("app", target.rule.toJson().toString())
+            is EditingTarget.TextRule -> listOf("text", target.rule.toJson().toString())
+        }
+    },
+    restore = { list ->
+        if (list.isEmpty()) null
+        else runCatching {
+            when (list[0]) {
+                "camera" -> EditingTarget.CameraLight
+                "dnd" -> EditingTarget.DndIndicator
+                "gemini" -> EditingTarget.Gemini(GeminiState.valueOf(list[1]))
+                "call" -> EditingTarget.CallContact(ContactRule.fromJson(JSONObject(list[1])))
+                "builtin" -> EditingTarget.BuiltIn(BuiltInStyle.valueOf(list[1]))
+                "msg" -> EditingTarget.MessageContact(MessageContactRule.fromJson(JSONObject(list[1])))
+                "app" -> EditingTarget.AppRule(AppNotificationRule.fromJson(JSONObject(list[1])))
+                "text" -> EditingTarget.TextRule(TextNotificationRule.fromJson(JSONObject(list[1])))
+                else -> null
+            }
+        }.getOrNull()
+    }
+)
+
+private fun SettingsSnapshot.styleFor(target: BuiltInStyle): RuleStyle = when (target) {
+    BuiltInStyle.OTHER_CONTACTS -> RuleStyle(
+        otherContactsPattern, otherContactsColor, otherContactsFaceDownMode, otherContactsDndMode,
+        otherContactsQuietHoursMode, otherContactsQuietHoursStartMinutes, otherContactsQuietHoursEndMinutes,
+        otherContactsBrightness, otherContactsSpeed
+    )
+    BuiltInStyle.FAVOURITE_CALLS -> RuleStyle(
+        favouriteCallsPattern, favouriteCallsColor, favouriteCallsFaceDownMode, favouriteCallsDndMode,
+        favouriteCallsQuietHoursMode, favouriteCallsQuietHoursStartMinutes, favouriteCallsQuietHoursEndMinutes,
+        favouriteCallsBrightness, favouriteCallsSpeed
+    )
+    BuiltInStyle.UNKNOWN_NUMBERS -> RuleStyle(
+        unknownNumbersPattern, unknownNumbersColor, unknownNumbersFaceDownMode, unknownNumbersDndMode,
+        unknownNumbersQuietHoursMode, unknownNumbersQuietHoursStartMinutes, unknownNumbersQuietHoursEndMinutes,
+        unknownNumbersBrightness, unknownNumbersSpeed
+    )
+    BuiltInStyle.MISSED_CALLS -> RuleStyle(
+        missedCallsPattern, missedCallsColor, missedCallsFaceDownMode, missedCallsDndMode,
+        missedCallsQuietHoursMode, missedCallsQuietHoursStartMinutes, missedCallsQuietHoursEndMinutes,
+        missedCallsBrightness, missedCallsSpeed
+    )
+    BuiltInStyle.IN_CALL -> RuleStyle(
+        inCallPattern, inCallColor, inCallFaceDownMode, inCallDndMode,
+        inCallQuietHoursMode, inCallQuietHoursStartMinutes, inCallQuietHoursEndMinutes,
+        inCallBrightness, inCallSpeed
+    )
+    BuiltInStyle.DEFAULT_NOTIF -> RuleStyle(
+        defaultNotifPattern, defaultNotifColor, defaultNotifFaceDownMode, defaultNotifDndMode,
+        defaultNotifQuietHoursMode, defaultNotifQuietHoursStartMinutes, defaultNotifQuietHoursEndMinutes,
+        defaultNotifBrightness, defaultNotifSpeed
+    )
+    BuiltInStyle.FAVOURITE_NOTIF -> RuleStyle(
+        favouriteNotifPattern, favouriteNotifColor, favouriteNotifFaceDownMode, favouriteNotifDndMode,
+        favouriteNotifQuietHoursMode, favouriteNotifQuietHoursStartMinutes, favouriteNotifQuietHoursEndMinutes,
+        favouriteNotifBrightness, favouriteNotifSpeed
+    )
+}
+
+private val BuiltInStyle.titleRes: Int
+    get() = when (this) {
+        BuiltInStyle.FAVOURITE_CALLS -> R.string.favourite_contacts_title
+        BuiltInStyle.OTHER_CONTACTS -> R.string.calls_other_contacts_title
+        BuiltInStyle.UNKNOWN_NUMBERS -> R.string.calls_unknown_numbers_title
+        BuiltInStyle.MISSED_CALLS -> R.string.calls_missed_calls_title
+        BuiltInStyle.IN_CALL -> R.string.calls_in_call_title
+        BuiltInStyle.FAVOURITE_NOTIF -> R.string.favourite_contacts_title
+        BuiltInStyle.DEFAULT_NOTIF -> R.string.notifs_default_title
+    }
+
+@Composable
+private fun HomeRuleEditorDialog(
+    target: EditingTarget,
+    state: SettingsSnapshot,
+    viewModel: HomeViewModel,
+    renderer: PatternRenderer,
+    isConnected: Boolean,
+    onTestPattern: (PatternMode, Long, Float, Float, Long) -> Unit,
+    onCancelTestPattern: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val title: String
+    val style: RuleStyle
+    var showWhenSection = true
+    var showDndChoice = true
+    var patternGroups = PatternGroup.DEFAULT
+    var showAutoColorToggle = false
+    var initialAutoColor = false
+    var autoExtractedColor: Long? = null
+    var channels: List<com.mwilky.hilight.plus.SeenChannel> = emptyList()
+    var initialExcludedChannels: Set<String> = emptySet()
+    var initialLightFor = AppLightFor.NOTIFICATIONS
+    var initialTextMatch: TextMatch? = null
+    val onSave: (RuleEditorResult) -> Unit
+
+    when (target) {
+        EditingTarget.CameraLight -> {
+            val camera = state.cameraLight
+            title = stringResource(R.string.dialog_configure_title, stringResource(R.string.camera_editor_title))
+            style = RuleStyle(camera.pattern, camera.color, brightness = camera.brightness, speed = camera.speed)
+            showWhenSection = false
+            patternGroups = PatternGroup.CAMERA_LIGHT
             onSave = { result ->
                 viewModel.setCameraLight(
                     camera.copy(
@@ -321,32 +458,18 @@ fun HomeScreen(
                         speed = result.speed
                     )
                 )
-                isConfiguringCameraLight = false
             }
-        )
-    }
-
-    if (isConfiguringDndIndicator) {
-        val dnd = state.dndIndicator
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, stringResource(R.string.dnd_editor_title)),
-            initialColor = dnd.color,
-            initialPattern = dnd.pattern,
-            initialFaceDown = dnd.faceDownMode,
-            initialQuietHours = dnd.quietHoursMode,
-            initialQuietStart = dnd.quietHoursStartMinutes,
-            initialQuietEnd = dnd.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = dnd.brightness,
-            initialSpeed = dnd.speed,
-            showDndChoice = false,
-            patternGroups = PatternGroup.DND_INDICATOR,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringDndIndicator = false },
+        }
+        EditingTarget.DndIndicator -> {
+            val dnd = state.dndIndicator
+            title = stringResource(R.string.dialog_configure_title, stringResource(R.string.dnd_editor_title))
+            style = RuleStyle(
+                dnd.pattern, dnd.color, dnd.faceDownMode, DndMode.INHERIT,
+                dnd.quietHoursMode, dnd.quietHoursStartMinutes, dnd.quietHoursEndMinutes,
+                dnd.brightness, dnd.speed
+            )
+            showDndChoice = false
+            patternGroups = PatternGroup.DND_INDICATOR
             onSave = { result ->
                 viewModel.setDndIndicator(
                     dnd.copy(
@@ -360,35 +483,20 @@ fun HomeScreen(
                         speed = result.speed
                     )
                 )
-                isConfiguringDndIndicator = false
             }
-        )
-    }
-
-    geminiStateBeingEdited?.let { geminiState ->
-        val look = state.gemini.look(geminiState)
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, stringResource(geminiState.titleRes)),
-            initialColor = look.color,
-            initialPattern = look.pattern,
-            initialFaceDown = look.faceDownMode,
-            initialDnd = look.dndMode,
-            initialQuietHours = look.quietHoursMode,
-            initialQuietStart = look.quietHoursStartMinutes,
-            initialQuietEnd = look.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = look.brightness,
-            initialSpeed = look.speed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { geminiStateBeingEdited = null },
+        }
+        is EditingTarget.Gemini -> {
+            val look = state.gemini.look(target.state)
+            title = stringResource(R.string.dialog_configure_title, stringResource(target.state.titleRes))
+            style = RuleStyle(
+                look.pattern, look.color, look.faceDownMode, look.dndMode,
+                look.quietHoursMode, look.quietHoursStartMinutes, look.quietHoursEndMinutes,
+                look.brightness, look.speed
+            )
             onSave = { result ->
                 viewModel.setGemini(
                     state.gemini.withLook(
-                        geminiState,
+                        target.state,
                         look.copy(
                             pattern = result.pattern,
                             color = result.color,
@@ -402,32 +510,16 @@ fun HomeScreen(
                         )
                     )
                 )
-                geminiStateBeingEdited = null
             }
-        )
-    }
-
-    // Call Contact Dialog
-    if (callRuleBeingEdited != null) {
-        val rule = callRuleBeingEdited!!
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, rule.name),
-            initialColor = rule.color,
-            initialPattern = rule.pattern,
-            initialFaceDown = rule.faceDownMode,
-            initialDnd = rule.dndMode,
-            initialQuietHours = rule.quietHoursMode,
-            initialQuietStart = rule.quietHoursStartMinutes,
-            initialQuietEnd = rule.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = rule.brightness,
-            initialSpeed = rule.speed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { callRuleBeingEdited = null },
+        }
+        is EditingTarget.CallContact -> {
+            val rule = target.rule
+            title = stringResource(R.string.dialog_configure_title, rule.name)
+            style = RuleStyle(
+                rule.pattern, rule.color, rule.faceDownMode, rule.dndMode,
+                rule.quietHoursMode, rule.quietHoursStartMinutes, rule.quietHoursEndMinutes,
+                rule.brightness, rule.speed
+            )
             onSave = { result ->
                 viewModel.saveContactRule(
                     rule.copy(
@@ -442,191 +534,30 @@ fun HomeScreen(
                         speed = result.speed
                     )
                 )
-                callRuleBeingEdited = null
             }
-        )
-    }
-
-    // Favourite Contacts (Calls) Dialog
-    if (isConfiguringFavouriteCalls) {
-        CustomRuleDialog(
-            title = stringResource(R.string.favourite_contacts_title),
-            initialColor = state.favouriteCallsColor,
-            initialPattern = state.favouriteCallsPattern,
-            initialFaceDown = state.favouriteCallsFaceDownMode,
-            initialDnd = state.favouriteCallsDndMode,
-            initialQuietHours = state.favouriteCallsQuietHoursMode,
-            initialQuietStart = state.favouriteCallsQuietHoursStartMinutes,
-            initialQuietEnd = state.favouriteCallsQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.favouriteCallsBrightness,
-            initialSpeed = state.favouriteCallsSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringFavouriteCalls = false },
+        }
+        is EditingTarget.BuiltIn -> {
+            title = stringResource(target.style.titleRes)
+            style = state.styleFor(target.style)
+            val isDefaultNotif = target.style == BuiltInStyle.DEFAULT_NOTIF
+            showAutoColorToggle = isDefaultNotif
+            initialAutoColor = isDefaultNotif && state.isDefaultNotifAutoColor
             onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.FAVOURITE_CALLS, result.toRuleStyle())
-                isConfiguringFavouriteCalls = false
-            }
-        )
-    }
-
-    // All Other Contacts Dialog
-    if (isConfiguringOtherContacts) {
-        CustomRuleDialog(
-            title = stringResource(R.string.calls_other_contacts_title),
-            initialColor = state.otherContactsColor,
-            initialPattern = state.otherContactsPattern,
-            initialFaceDown = state.otherContactsFaceDownMode,
-            initialDnd = state.otherContactsDndMode,
-            initialQuietHours = state.otherContactsQuietHoursMode,
-            initialQuietStart = state.otherContactsQuietHoursStartMinutes,
-            initialQuietEnd = state.otherContactsQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.otherContactsBrightness,
-            initialSpeed = state.otherContactsSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringOtherContacts = false },
-            onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.OTHER_CONTACTS, result.toRuleStyle())
-                isConfiguringOtherContacts = false
-            }
-        )
-    }
-
-    // Unknown Numbers Dialog
-    if (isConfiguringUnknownNumbers) {
-        CustomRuleDialog(
-            title = stringResource(R.string.calls_unknown_numbers_title),
-            initialColor = state.unknownNumbersColor,
-            initialPattern = state.unknownNumbersPattern,
-            initialFaceDown = state.unknownNumbersFaceDownMode,
-            initialDnd = state.unknownNumbersDndMode,
-            initialQuietHours = state.unknownNumbersQuietHoursMode,
-            initialQuietStart = state.unknownNumbersQuietHoursStartMinutes,
-            initialQuietEnd = state.unknownNumbersQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.unknownNumbersBrightness,
-            initialSpeed = state.unknownNumbersSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringUnknownNumbers = false },
-            onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.UNKNOWN_NUMBERS, result.toRuleStyle())
-                isConfiguringUnknownNumbers = false
-            }
-        )
-    }
-
-    // Missed Calls Dialog
-    if (isConfiguringMissedCalls) {
-        CustomRuleDialog(
-            title = stringResource(R.string.calls_missed_calls_title),
-            initialColor = state.missedCallsColor,
-            initialPattern = state.missedCallsPattern,
-            initialFaceDown = state.missedCallsFaceDownMode,
-            initialDnd = state.missedCallsDndMode,
-            initialQuietHours = state.missedCallsQuietHoursMode,
-            initialQuietStart = state.missedCallsQuietHoursStartMinutes,
-            initialQuietEnd = state.missedCallsQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.missedCallsBrightness,
-            initialSpeed = state.missedCallsSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringMissedCalls = false },
-            onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.MISSED_CALLS, result.toRuleStyle())
-                isConfiguringMissedCalls = false
-            }
-        )
-    }
-
-    // On a Call Dialog
-    if (isConfiguringInCall) {
-        CustomRuleDialog(
-            title = stringResource(R.string.calls_in_call_title),
-            initialColor = state.inCallColor,
-            initialPattern = state.inCallPattern,
-            initialFaceDown = state.inCallFaceDownMode,
-            initialDnd = state.inCallDndMode,
-            initialQuietHours = state.inCallQuietHoursMode,
-            initialQuietStart = state.inCallQuietHoursStartMinutes,
-            initialQuietEnd = state.inCallQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.inCallBrightness,
-            initialSpeed = state.inCallSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringInCall = false },
-            onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.IN_CALL, result.toRuleStyle())
-                isConfiguringInCall = false
-            }
-        )
-    }
-
-    // App Picker Dialog (Android 11+ compliant launcher query + icons)
-    if (isPickingApp) {
-        AppPickerDialog(
-            context = context,
-            alreadyAdded = state.appRules.map { it.packageName }.toSet(),
-            onDismiss = { isPickingApp = false },
-            onAppSelected = { pkg, name ->
-                isPickingApp = false
-                scope.launch {
-                    val autoColor = withContext(Dispatchers.IO) {
-                        com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, pkg)
-                    }
-                    appRuleBeingEdited = AppNotificationRule(
-                        packageName = pkg,
-                        appName = name,
-                        color = autoColor,
-                        pattern = PatternMode.PULSE,
-                        isAutoColor = true
-                    )
+                if (isDefaultNotif) {
+                    viewModel.setDefaultNotifStyle(result.toRuleStyle(), result.autoColor)
+                } else {
+                    viewModel.setBuiltInStyle(target.style, result.toRuleStyle())
                 }
             }
-        )
-    }
-
-    // Message Contact Dialog
-    if (msgRuleBeingEdited != null) {
-        val rule = msgRuleBeingEdited!!
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, rule.name),
-            initialColor = rule.color,
-            initialPattern = rule.pattern,
-            initialFaceDown = rule.faceDownMode,
-            initialDnd = rule.dndMode,
-            initialQuietHours = rule.quietHoursMode,
-            initialQuietStart = rule.quietHoursStartMinutes,
-            initialQuietEnd = rule.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = rule.brightness,
-            initialSpeed = rule.speed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { msgRuleBeingEdited = null },
+        }
+        is EditingTarget.MessageContact -> {
+            val rule = target.rule
+            title = stringResource(R.string.dialog_configure_title, rule.name)
+            style = RuleStyle(
+                rule.pattern, rule.color, rule.faceDownMode, rule.dndMode,
+                rule.quietHoursMode, rule.quietHoursStartMinutes, rule.quietHoursEndMinutes,
+                rule.brightness, rule.speed
+            )
             onSave = { result ->
                 viewModel.saveMessageContactRule(
                     rule.copy(
@@ -641,45 +572,29 @@ fun HomeScreen(
                         speed = result.speed
                     )
                 )
-                msgRuleBeingEdited = null
-            }
-        )
-    }
-
-    // App Customizer Dialog
-    if (appRuleBeingEdited != null) {
-        val rule = appRuleBeingEdited!!
-        val autoColor by produceState<Long?>(initialValue = null, rule.packageName) {
-            value = withContext(Dispatchers.IO) {
-                com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, rule.packageName)
             }
         }
-        val channels by remember(rule.packageName) { viewModel.seenChannels(rule.packageName) }
-            .collectAsStateWithLifecycle(emptyList())
-        CustomRuleDialog(
-            title = stringResource(R.string.dialog_configure_title, rule.appName),
-            initialColor = rule.color,
-            initialPattern = rule.pattern,
-            initialFaceDown = rule.faceDownMode,
-            initialDnd = rule.dndMode,
-            initialQuietHours = rule.quietHoursMode,
-            initialQuietStart = rule.quietHoursStartMinutes,
-            initialQuietEnd = rule.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = rule.brightness,
-            initialSpeed = rule.speed,
-            showAutoColorToggle = true,
-            initialAutoColor = rule.isAutoColor,
-            autoExtractedColor = autoColor,
-            channels = channels,
-            initialExcludedChannels = rule.excludedChannelIds,
-            initialLightFor = rule.lightFor,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { appRuleBeingEdited = null },
+        is EditingTarget.AppRule -> {
+            val rule = target.rule
+            val extracted by produceState<Long?>(initialValue = null, rule.packageName) {
+                value = withContext(Dispatchers.IO) {
+                    com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, rule.packageName)
+                }
+            }
+            val seen by remember(rule.packageName) { viewModel.seenChannels(rule.packageName) }
+                .collectAsStateWithLifecycle(emptyList())
+            title = stringResource(R.string.dialog_configure_title, rule.appName)
+            style = RuleStyle(
+                rule.pattern, rule.color, rule.faceDownMode, rule.dndMode,
+                rule.quietHoursMode, rule.quietHoursStartMinutes, rule.quietHoursEndMinutes,
+                rule.brightness, rule.speed
+            )
+            showAutoColorToggle = true
+            initialAutoColor = rule.isAutoColor
+            autoExtractedColor = extracted
+            channels = seen
+            initialExcludedChannels = rule.excludedChannelIds
+            initialLightFor = rule.lightFor
             onSave = { result ->
                 viewModel.saveAppRule(
                     rule.copy(
@@ -697,37 +612,22 @@ fun HomeScreen(
                         lightFor = result.lightFor
                     )
                 )
-                appRuleBeingEdited = null
             }
-        )
-    }
-
-    // Text Rule Dialog
-    textRuleBeingEdited?.let { rule ->
-        val isNew = state.textRules.none { it.id == rule.id }
-        CustomRuleDialog(
+        }
+        is EditingTarget.TextRule -> {
+            val rule = target.rule
+            val isNew = state.textRules.none { it.id == rule.id }
             title = if (isNew) {
                 stringResource(R.string.text_rule_new_title)
             } else {
                 stringResource(R.string.dialog_configure_title, stringResource(R.string.text_rule_name))
-            },
-            initialColor = rule.color,
-            initialPattern = rule.pattern,
-            initialFaceDown = rule.faceDownMode,
-            initialDnd = rule.dndMode,
-            initialQuietHours = rule.quietHoursMode,
-            initialQuietStart = rule.quietHoursStartMinutes,
-            initialQuietEnd = rule.quietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = rule.brightness,
-            initialSpeed = rule.speed,
-            initialTextMatch = rule.match,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { textRuleBeingEdited = null },
+            }
+            style = RuleStyle(
+                rule.pattern, rule.color, rule.faceDownMode, rule.dndMode,
+                rule.quietHoursMode, rule.quietHoursStartMinutes, rule.quietHoursEndMinutes,
+                rule.brightness, rule.speed
+            )
+            initialTextMatch = rule.match
             onSave = { result ->
                 viewModel.saveTextRule(
                     rule.copy(
@@ -743,67 +643,43 @@ fun HomeScreen(
                         speed = result.speed
                     )
                 )
-                textRuleBeingEdited = null
             }
-        )
+        }
     }
 
-    // Favourite Contacts (Notifications) Dialog
-    if (isConfiguringFavouriteNotif) {
-        CustomRuleDialog(
-            title = stringResource(R.string.favourite_contacts_title),
-            initialColor = state.favouriteNotifColor,
-            initialPattern = state.favouriteNotifPattern,
-            initialFaceDown = state.favouriteNotifFaceDownMode,
-            initialDnd = state.favouriteNotifDndMode,
-            initialQuietHours = state.favouriteNotifQuietHoursMode,
-            initialQuietStart = state.favouriteNotifQuietHoursStartMinutes,
-            initialQuietEnd = state.favouriteNotifQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.favouriteNotifBrightness,
-            initialSpeed = state.favouriteNotifSpeed,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringFavouriteNotif = false },
-            onSave = { result ->
-                viewModel.setBuiltInStyle(BuiltInStyle.FAVOURITE_NOTIF, result.toRuleStyle())
-                isConfiguringFavouriteNotif = false
-            }
-        )
-    }
-
-    // Default Fallback Notif Dialog
-    if (isConfiguringDefaultNotif) {
-        CustomRuleDialog(
-            title = stringResource(R.string.notifs_default_title),
-            initialColor = state.defaultNotifColor,
-            initialPattern = state.defaultNotifPattern,
-            initialFaceDown = state.defaultNotifFaceDownMode,
-            initialDnd = state.defaultNotifDndMode,
-            initialQuietHours = state.defaultNotifQuietHoursMode,
-            initialQuietStart = state.defaultNotifQuietHoursStartMinutes,
-            initialQuietEnd = state.defaultNotifQuietHoursEndMinutes,
-            defaultQuietStart = state.quietHoursStartMinutes,
-            defaultQuietEnd = state.quietHoursEndMinutes,
-            initialBrightness = state.defaultNotifBrightness,
-            initialSpeed = state.defaultNotifSpeed,
-            showAutoColorToggle = true,
-            initialAutoColor = state.isDefaultNotifAutoColor,
-            autoExtractedColor = null,
-            renderer = renderer,
-            isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
-            onDismiss = { isConfiguringDefaultNotif = false },
-            onSave = { result ->
-                viewModel.setDefaultNotifStyle(result.toRuleStyle(), result.autoColor)
-                isConfiguringDefaultNotif = false
-            }
-        )
-    }
+    CustomRuleDialog(
+        title = title,
+        initialColor = style.color,
+        initialPattern = style.pattern,
+        initialFaceDown = style.faceDownMode,
+        initialDnd = style.dndMode,
+        initialQuietHours = style.quietHoursMode,
+        initialQuietStart = style.quietHoursStartMinutes,
+        initialQuietEnd = style.quietHoursEndMinutes,
+        defaultQuietStart = state.quietHoursStartMinutes,
+        defaultQuietEnd = state.quietHoursEndMinutes,
+        initialBrightness = style.brightness,
+        initialSpeed = style.speed,
+        showWhenSection = showWhenSection,
+        showDndChoice = showDndChoice,
+        patternGroups = patternGroups,
+        showAutoColorToggle = showAutoColorToggle,
+        initialAutoColor = initialAutoColor,
+        autoExtractedColor = autoExtractedColor,
+        channels = channels,
+        initialExcludedChannels = initialExcludedChannels,
+        initialLightFor = initialLightFor,
+        initialTextMatch = initialTextMatch,
+        renderer = renderer,
+        isConnected = isConnected,
+        onTestPattern = onTestPattern,
+        onCancelTestPattern = onCancelTestPattern,
+        onDismiss = onDismiss,
+        onSave = { result ->
+            onSave(result)
+            onDismiss()
+        }
+    )
 }
 
 /**
@@ -1339,14 +1215,6 @@ fun AppPickerDialog(
         }
     )
 }
-
-private fun <T> nullableJsonSaver(
-    encode: (T) -> String,
-    decode: (String) -> T
-): Saver<T?, String> = Saver(
-    save = { it?.let(encode) ?: "" },
-    restore = { if (it.isEmpty()) null else runCatching { decode(it) }.getOrNull() }
-)
 
 fun resolveContactName(context: Context, contactUri: Uri): String? {
     var name: String? = null

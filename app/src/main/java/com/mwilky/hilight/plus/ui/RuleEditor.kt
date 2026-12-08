@@ -152,11 +152,11 @@ private val NullableTextMatchSaver: Saver<TextMatch?, Any> = listSaver(
     restore = { list ->
         if (list.isEmpty()) null
         else TextMatch(
-            field = runCatching { TextMatchField.valueOf(list[0] as String) }.getOrDefault(TextMatchField.MESSAGE),
-            type = runCatching { TextMatchType.valueOf(list[1] as String) }.getOrDefault(TextMatchType.CONTAINS),
-            text = list[2] as String,
-            packageName = list[3] as String?,
-            appName = list[4] as String?
+            field = runCatching { TextMatchField.valueOf(list[0]!!) }.getOrDefault(TextMatchField.MESSAGE),
+            type = runCatching { TextMatchType.valueOf(list[1]!!) }.getOrDefault(TextMatchType.CONTAINS),
+            text = list[2].orEmpty(),
+            packageName = list[3],
+            appName = list[4]
         )
     }
 )
