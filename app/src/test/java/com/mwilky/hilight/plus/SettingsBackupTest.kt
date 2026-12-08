@@ -50,4 +50,25 @@ class SettingsBackupTest {
         val badType = """{"format":"${SettingsBackup.FORMAT}","version":1,"settings":{"x":{"type":"bytes","value":"AA=="}}}"""
         assertTrue(SettingsBackup.decode(badType).isFailure)
     }
+
+    @Test
+    fun schemaValidationRejectsTypeMismatchForKnownKeys() {
+        assertTrue(AppStore.isCompatibleBackupValue("quiet_hours_start_min", 1320))
+        assertFalse(AppStore.isCompatibleBackupValue("quiet_hours_start_min", "22:00"))
+        assertTrue(AppStore.isCompatibleBackupValue("other_contacts_brightness", 0.5f))
+        assertFalse(AppStore.isCompatibleBackupValue("other_contacts_brightness", 50))
+        assertTrue(AppStore.isCompatibleBackupValue("future_unknown_key", "anything"))
+    }
+
+    @Test
+    fun upsertRuleDeduplicatesWhenRenamingOntoAnExistingName() {
+        val alice = ContactRule(id = "1", name = "Alice")
+        val bob = ContactRule(id = "2", name = "Bob")
+        val renamed = bob.copy(name = "alice")
+
+        val updated = AppStore.upsertRule(listOf(alice, bob), renamed) {
+            it.id == renamed.id || it.name.equals(renamed.name, ignoreCase = true)
+        }
+        assertEquals(listOf(renamed), updated)
+    }
 }
