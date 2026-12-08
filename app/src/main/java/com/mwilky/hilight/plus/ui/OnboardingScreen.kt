@@ -172,7 +172,7 @@ fun OnboardingScreen(
         OnboardingStep.CONNECT -> true
         OnboardingStep.STOCK_CONFLICT -> !stockState.favoriteCallsActive && !stockState.geminiFeedbackActive &&
             !stockState.favoriteMessagesActive
-        OnboardingStep.PERMISSIONS -> permissionState.hasContactsPermission && permissionState.isNotifAccessGranted
+        OnboardingStep.PERMISSIONS -> permissionState.hasContactsPermission && permissionState.hasNotifAccess
         OnboardingStep.TRIAL -> true
     }
 

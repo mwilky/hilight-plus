@@ -18,6 +18,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -84,7 +87,7 @@ class NotificationTrigger : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         DebugLog.i(TAG, "Notification listener connected")
-        isListenerConnected = true
+        _listenerConnected.value = true
         InCallProcessor.shadeKeys = { if (isListenerConnected) currentShadeKeys() else null }
         enqueue(ListenerEvent.Reconnect(currentShadeKeys()))
         // So an app's channel list already has whatever is in the shade, before anything new arrives.
@@ -99,13 +102,13 @@ class NotificationTrigger : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         DebugLog.w(TAG, "Notification listener disconnected")
-        isListenerConnected = false
+        _listenerConnected.value = false
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        isListenerConnected = false
+        _listenerConnected.value = false
         job.cancel()
         DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_NOTIFICATIONS)
         PocketDetector.release(PocketDetector.TOKEN_NOTIFICATIONS)
@@ -914,9 +917,11 @@ class NotificationTrigger : NotificationListenerService() {
     companion object {
         private const val TAG = "NotificationTrigger"
 
-        @Volatile
-        var isListenerConnected: Boolean = false
-            private set
+        private val _listenerConnected = MutableStateFlow(false)
+        val listenerConnected: StateFlow<Boolean> = _listenerConnected.asStateFlow()
+
+        val isListenerConnected: Boolean
+            get() = _listenerConnected.value
     }
 }
 
