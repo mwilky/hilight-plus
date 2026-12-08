@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,6 +51,8 @@ import com.mwilky.hilight.plus.adb.SetupStep
 import com.mwilky.hilight.plus.ui.diagnostics.AdbTimeoutCard
 import com.mwilky.hilight.plus.ui.diagnostics.ButtonLabel
 import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The Shizuku card's actions, for the "Already use Shizuku?" option. */
 data class ShizukuActions(
@@ -78,11 +82,13 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
     var showShizuku by rememberSaveable { mutableStateOf(false) }
     var notificationsAllowed by remember { mutableStateOf(canNotify(context)) }
     var askedPermissions by rememberSaveable { mutableStateOf(false) }
+    var awaitingPermissions by rememberSaveable { mutableStateOf(false) }
     val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
+        awaitingPermissions = false
         notificationsAllowed = canNotify(context)
         setup.allowDiscovery(true)
     }
@@ -93,9 +99,10 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
         val needed = missingSetupPermissions(context)
         if (needed.isNotEmpty() && !askedPermissions) {
             askedPermissions = true
+            awaitingPermissions = true
             setup.allowDiscovery(false)
             permissionLauncher.launch(needed.toTypedArray())
-        } else {
+        } else if (!awaitingPermissions) {
             setup.allowDiscovery(true)
         }
         setup.start()
@@ -143,11 +150,16 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
  */
 @Composable
 internal fun rememberAdbTimeoutDisabled(daemon: DaemonBridge): Boolean {
-    val context = LocalContext.current
-    var disabled by remember { mutableStateOf(readAdbTimeoutDisabled(context, daemon)) }
+    val appContext = LocalContext.current.applicationContext
+    val connectionState by daemon.state.collectAsStateWithLifecycle()
+    var resumeTick by remember { mutableIntStateOf(0) }
+    var disabled by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
-        disabled = readAdbTimeoutDisabled(context, daemon)
+        resumeTick++
         onPauseOrDispose { }
+    }
+    LaunchedEffect(connectionState, resumeTick) {
+        disabled = withContext(Dispatchers.IO) { readAdbTimeoutDisabled(appContext, daemon) }
     }
     return disabled
 }
@@ -410,7 +422,8 @@ private fun CodeEntry(onSubmit: (String) -> Unit) {
             onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
             label = { Text(stringResource(R.string.connect_code_label)) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (code.length == 6) onSubmit(code) }),
             modifier = Modifier.weight(1f)
         )
         Button(
@@ -434,7 +447,11 @@ fun ConnectScreen(controller: LightController, onClose: () -> Unit) {
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
     val pairingLost by controller.daemon.pairingLost.collectAsStateWithLifecycle()
-    val shizukuInstalled = remember { controller.daemon.isShizukuInstalled() }
+    var shizukuInstalled by remember { mutableStateOf(controller.daemon.isShizukuInstalled()) }
+    LifecycleResumeEffect(Unit) {
+        shizukuInstalled = controller.daemon.isShizukuInstalled()
+        onPauseOrDispose { }
+    }
 
     val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
 
