@@ -30,6 +30,8 @@ class DebugLogStore private constructor(context: Context) : DebugLog.Sink {
     private val exportFile = File(File(context.cacheDir, "logs"), "hilight-plus-debug.txt")
 
     private val nextId = AtomicLong()
+    @Volatile
+    private var cleared = false
     private val _lines = MutableStateFlow<List<Line>>(emptyList())
     val lines: StateFlow<List<Line>> = _lines.asStateFlow()
 
@@ -62,6 +64,7 @@ class DebugLogStore private constructor(context: Context) : DebugLog.Sink {
     }
 
     fun clear() {
+        cleared = true
         _lines.value = emptyList()
         ops.trySend(Op.Clear)
         DebugLog.i(TAG, "Log cleared")
@@ -125,9 +128,9 @@ class DebugLogStore private constructor(context: Context) : DebugLog.Sink {
                 }
             }
         }
-        if (history.isEmpty()) return
+        if (cleared || history.isEmpty()) return
         val loaded = history.takeLast(MAX_LINES).map { Line(nextId.incrementAndGet(), it) }
-        _lines.update { (loaded + it).takeLast(MAX_LINES) }
+        _lines.update { if (cleared) it else (loaded + it).takeLast(MAX_LINES) }
     }
 
     companion object {

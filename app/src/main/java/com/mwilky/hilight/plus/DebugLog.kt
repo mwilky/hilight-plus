@@ -1,8 +1,9 @@
 package com.mwilky.hilight.plus
 
 import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -79,7 +80,7 @@ object DebugLog {
 
     /** One line per entry: continuation lines are indented so the file stays line-oriented. */
     internal fun format(timeMs: Long, level: Char, source: String, tag: String, message: String): String {
-        val time = SimpleDateFormat(TIME_PATTERN, Locale.US).format(Date(timeMs))
+        val time = timeFormatter.format(Instant.ofEpochMilli(timeMs).atZone(ZoneId.systemDefault()))
         return "$time $level ${source.padEnd(6)} $tag: ${message.replace("\n", "\n    ")}"
     }
 
@@ -119,5 +120,6 @@ object DebugLog {
         }
 
     private const val TIME_PATTERN = "MM-dd HH:mm:ss.SSS"
+    private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(TIME_PATTERN, Locale.US)
     private const val MAX_PENDING = 500
 }
