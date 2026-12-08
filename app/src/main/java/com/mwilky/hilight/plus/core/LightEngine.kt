@@ -1670,6 +1670,8 @@ class LightEngine {
             if (currentPattern.equals("off", ignoreCase = true)) {
                 if (lights.isSessionOpen) {
                     lights.blank()
+                } else {
+                    lights.retryPendingCloses()
                 }
                 return
             }

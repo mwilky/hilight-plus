@@ -145,6 +145,12 @@ class PixelLightsManager {
         }
     }
 
+    /** Retries closing any session left open by an earlier failure, even while the ring is idle. */
+    fun retryPendingCloses() {
+        val s = service ?: return
+        if (unclosedTokens.isNotEmpty()) retryUnclosed(s)
+    }
+
     private fun retryUnclosed(s: Any) {
         val iterator = unclosedTokens.entries.iterator()
         while (iterator.hasNext()) {
@@ -217,6 +223,7 @@ class PixelLightsManager {
             true
         } catch (e: Throwable) {
             DebugLog.w(TAG, "setLightEffect failed: ${e.cause?.message ?: e.message}")
+            lastEffect = null
             false
         }
     }
