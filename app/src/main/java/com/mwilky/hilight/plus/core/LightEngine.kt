@@ -1175,270 +1175,277 @@ class LightEngine {
             // Gaps only matter while frames drive the ring; an effect keeps playing through them.
             if (framesDriving) noteFrameGap(now, SystemClock.uptimeMillis()) else lastTickElapsedMs = 0L
             val nowMinutes = currentMinutesOfWeek()
-            val pauseNow = pause?.isActive() == true
-            if (pauseNow != pauseInForce) {
-                pauseInForce = pauseNow
-                // Ran out (or back in force after a clock change): what was held back lights
-                // again from the start of its pattern, or goes dark.
-                DebugLog.i(TAG, if (pauseNow) "Pause back in force" else "Pause ended")
-                cycleStartTimeMs = now
-                needsSessionReset = true
-            }
+            syncPauseState(now)
             syncNotificationTimer(now)
-            val call = incomingCallAlert
-            val callVisible = call != null && !paused(PauseFeature.CALLS) && call.conditions.isVisible(nowMinutes)
+            pruneExpired(now)
 
-            if (inCallAlert != null && now - inCallUpdatedAtMs >= IN_CALL_STALE_MS) {
-                inCallAlert = null
-                DebugLog.w(TAG, "On-a-call look not repeated for ${IN_CALL_STALE_MS / 1000}s; clearing it")
-            }
-            val inCall = inCallAlert
-            // Held to the ear, the proximity sensor reads as a pocket, so pocket mode doesn't
-            // apply here; the rear camera and a pause still do.
-            val inCallVisible = inCall != null && !cameraHeld && pause?.pauses(PauseFeature.CALLS) != true &&
-                inCall.conditions.isVisible(nowMinutes)
-
-            if (recordingLight != null && now - recordingUpdatedAtMs >= RECORDING_STALE_MS) {
-                recordingLight = null
-                DebugLog.w(TAG, "Recording light not repeated for ${RECORDING_STALE_MS / 1000}s; clearing it")
-            }
-            // Only while the rear camera is open, so a lost stop can't leave it lit. Pocket mode
-            // doesn't apply: a hand over the sensor while filming would read as a pocket.
-            val recording = recordingLight?.takeIf { rearCameraActive && pause?.pauses(PauseFeature.CAMERA) != true }
-            // While a video records, the camera service mutes the rear lights with a blank session
-            // at priority 1000, so the recording light opens its session above that.
-            val priority = if (recording != null) RECORDING_SESSION_PRIORITY else sessionPriority
-            if (priority != openPriority) {
-                openPriority = priority
-                needsSessionReset = true
-            }
-
-            if (testAlert != null && now >= testAlert!!.expiresAtMs) {
-                testAlert = null
-                DebugLog.d(TAG, "Test alert expired")
-            }
-            val test = testAlert
-
-            geminiState?.let {
-                if (now - geminiStateSinceMs >= GeminiLogParser.maxDurationMs(it)) {
-                    DebugLog.w(TAG, "Gemini ${it.id} ran past its limit; treating Gemini as idle")
-                    geminiState = null
-                }
-            }
-            val geminiLook = geminiState?.takeIf { geminiEnabled && !paused(PauseFeature.GEMINI) }
-                ?.let { state -> geminiLooks[state]?.let { state to it } }
-                ?.takeIf { (_, spec) -> spec.conditions.isVisible(nowMinutes) }
-
-            if (directAlert != null && directAlertSinceMs == null && directAlertTimer.remainingMs(now) == 0L) {
-                directAlert = null
-                directAlertTimer.clear()
-                DebugLog.i(TAG, "Latest-only alert timed out")
-            }
-            val direct = directAlert
-
-            // Prune expired alerts from cyclic queue.
-            if (activeAlerts.isNotEmpty()) {
-                val beforeSize = activeAlerts.size
-                activeAlerts.removeAll { it.expiresAtMs != Long.MAX_VALUE && it.expiresAtMs <= now }
-                if (activeAlerts.size != beforeSize) {
-                    if (currentAlertIndex >= activeAlerts.size) {
-                        currentAlertIndex = 0
-                        cycleStartTimeMs = now
-                    }
-                }
-            }
-
-            val battery = batteryConfig
-            val batteryEligible = battery != null &&
-                batteryVisible(battery, nowMinutes) &&
-                batteryLayerWantsToRender(battery, now)
-
-            if (dndFlash?.let { now - it.startedAtMs >= PatternRenderer.DND_FLASH_MS } == true) dndFlash = null
-            // Dropped here too, not only where the split ring is drawn: with a single alert
-            // waiting that code never runs, and a stale announcement would keep the loop awake.
-            splitIntro?.let { intro ->
-                val alert = activeAlerts.firstOrNull { it.key == intro.key }
-                if (alert == null || now - intro.startedAtMs >= splitIntroMs(alert)) splitIntro = null
-            }
-            val dndShow = dndLayerNow(now, nowMinutes)
-
-            if (countdown?.let { now >= it.endsAtMs } == true) {
-                countdown = null
-                countdownEffectEndsAtMs = null
-                countdownParts = 0
-                DebugLog.i(TAG, "Countdown finished")
-            }
-            if (fill?.let { now - it.updatedAtMs >= FILL_STALE_MS } == true) {
-                fill = null
-                DebugLog.w(TAG, "Progress fill not repeated for ${FILL_STALE_MS / 1000}s; clearing it")
-            }
-            val timer = countdown?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
-            val filling = fill?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
             nextCountdownStepAtMs = null
             nextTurnAtMs = null
             val count = lights.ledCount
-
-            val target: RenderTarget = when {
-                test?.split != null -> RenderTarget.Split(
-                    reason = "test split ${test.split.animation.id} ${test.split.colors.size} arcs",
-                    colors = test.split.colors.toLongArray(),
-                    animation = test.split.animation,
-                    look = test.split.look,
-                    speed = test.split.speed,
-                    startedAtMs = test.startedAtMs,
-                    effectKey = listOf("test", test),
-                    effectRemainingMs = test.expiresAtMs - now
-                )
-                test != null -> RenderTarget.Pattern(
-                    reason = "test ${test.look.pattern}",
-                    look = test.look,
-                    elapsedMs = now - test.startedAtMs,
-                    effectKey = listOf("test", test),
-                    effectRemainingMs = test.expiresAtMs - now
-                )
-                recording != null -> RenderTarget.Pattern(
-                    // Goes over every channel: anything else showing with the camera open would be in
-                    // the shot next to it.
-                    reason = "recording ${recording.look.pattern} ${hex(recording.look.color)}",
-                    look = recording.look,
-                    elapsedMs = now - recording.startedAtMs,
-                    effectKey = listOf("recording", recording)
-                )
-                dndShow is DndShow.Flash -> {
-                    // The on/off flash is the answer to the user switching DND, and only lasts a
-                    // moment, so it goes over every channel; whatever it covered carries on once
-                    // it's done.
-                    dndTarget(dndShow, now)
-                }
-                else -> selectChannelTarget(
-                    now = now,
-                    nowMinutes = nowMinutes,
-                    count = count,
-                    call = call,
-                    callVisible = callVisible,
-                    inCall = inCall,
-                    inCallVisible = inCallVisible,
-                    geminiLook = geminiLook,
-                    direct = direct,
-                    timer = timer,
-                    filling = filling,
-                    dndShow = dndShow,
-                    battery = battery,
-                    batteryEligible = batteryEligible
-                )
-            }
+            val target = resolveTarget(now, nowMinutes, count)
             if (target !is RenderTarget.Split) splitKeys = null
 
             noteRender(target.reason)
-            val useEffects = effectsEnabled()
-            framesDriving = !useEffects
-            val period = lights.effectPeriodMs
+            dispatchTarget(target, now, count)
+        }
+    }
 
-            when (target) {
-                is RenderTarget.Off -> renderOff()
-                is RenderTarget.FillTarget -> {
-                    val f = target.fill
-                    if (useEffects) {
-                        // Keyed on what the ring shows, so a bar creeping along within one LED, or the
-                        // app's heartbeat, doesn't send the same look again.
-                        showEffect(listOf("fill", f.key, target.litCount, f.color, f.brightness)) {
-                            RingEffect.sample(ProgressFill.LOOP_MS, period, count) { t ->
-                                ProgressFill.frame(f.fraction, f.color, f.brightness, t, count)
-                            }
+    private fun syncPauseState(now: Long) {
+        val pauseNow = pause?.isActive() == true
+        if (pauseNow != pauseInForce) {
+            pauseInForce = pauseNow
+            // Ran out (or back in force after a clock change): what was held back lights
+            // again from the start of its pattern, or goes dark.
+            DebugLog.i(TAG, if (pauseNow) "Pause back in force" else "Pause ended")
+            cycleStartTimeMs = now
+            needsSessionReset = true
+        }
+    }
+
+    /** Clears timed alerts, heartbeats, and transient states whose deadlines have passed. */
+    private fun pruneExpired(now: Long) {
+        if (inCallAlert != null && now - inCallUpdatedAtMs >= IN_CALL_STALE_MS) {
+            inCallAlert = null
+            DebugLog.w(TAG, "On-a-call look not repeated for ${IN_CALL_STALE_MS / 1000}s; clearing it")
+        }
+        if (recordingLight != null && now - recordingUpdatedAtMs >= RECORDING_STALE_MS) {
+            recordingLight = null
+            DebugLog.w(TAG, "Recording light not repeated for ${RECORDING_STALE_MS / 1000}s; clearing it")
+        }
+        if (testAlert != null && now >= testAlert!!.expiresAtMs) {
+            testAlert = null
+            DebugLog.d(TAG, "Test alert expired")
+        }
+        geminiState?.let {
+            if (now - geminiStateSinceMs >= GeminiLogParser.maxDurationMs(it)) {
+                DebugLog.w(TAG, "Gemini ${it.id} ran past its limit; treating Gemini as idle")
+                geminiState = null
+            }
+        }
+        if (directAlert != null && directAlertSinceMs == null && directAlertTimer.remainingMs(now) == 0L) {
+            directAlert = null
+            directAlertTimer.clear()
+            DebugLog.i(TAG, "Latest-only alert timed out")
+        }
+        if (activeAlerts.isNotEmpty()) {
+            val beforeSize = activeAlerts.size
+            activeAlerts.removeAll { it.expiresAtMs != Long.MAX_VALUE && it.expiresAtMs <= now }
+            if (activeAlerts.size != beforeSize && currentAlertIndex >= activeAlerts.size) {
+                currentAlertIndex = 0
+                cycleStartTimeMs = now
+            }
+        }
+        if (dndFlash?.let { now - it.startedAtMs >= PatternRenderer.DND_FLASH_MS } == true) dndFlash = null
+        // Dropped here too, not only where the split ring is drawn: with a single alert
+        // waiting that code never runs, and a stale announcement would keep the loop awake.
+        splitIntro?.let { intro ->
+            val alert = activeAlerts.firstOrNull { it.key == intro.key }
+            if (alert == null || now - intro.startedAtMs >= splitIntroMs(alert)) splitIntro = null
+        }
+        if (countdown?.let { now >= it.endsAtMs } == true) {
+            countdown = null
+            countdownEffectEndsAtMs = null
+            countdownParts = 0
+            DebugLog.i(TAG, "Countdown finished")
+        }
+        if (fill?.let { now - it.updatedAtMs >= FILL_STALE_MS } == true) {
+            fill = null
+            DebugLog.w(TAG, "Progress fill not repeated for ${FILL_STALE_MS / 1000}s; clearing it")
+        }
+    }
+
+    /** Evaluates live visibility gates and channel order to decide what the ring should show. */
+    private fun resolveTarget(now: Long, nowMinutes: Int, count: Int): RenderTarget {
+        val call = incomingCallAlert
+        val callVisible = call != null && !paused(PauseFeature.CALLS) && call.conditions.isVisible(nowMinutes)
+
+        val inCall = inCallAlert
+        // Held to the ear, the proximity sensor reads as a pocket, so pocket mode doesn't
+        // apply here; the rear camera and a pause still do.
+        val inCallVisible = inCall != null && !cameraHeld && pause?.pauses(PauseFeature.CALLS) != true &&
+            inCall.conditions.isVisible(nowMinutes)
+
+        // Only while the rear camera is open, so a lost stop can't leave it lit. Pocket mode
+        // doesn't apply: a hand over the sensor while filming would read as a pocket.
+        val recording = recordingLight?.takeIf { rearCameraActive && pause?.pauses(PauseFeature.CAMERA) != true }
+        // While a video records, the camera service mutes the rear lights with a blank session
+        // at priority 1000, so the recording light opens its session above that.
+        val priority = if (recording != null) RECORDING_SESSION_PRIORITY else sessionPriority
+        if (priority != openPriority) {
+            openPriority = priority
+            needsSessionReset = true
+        }
+
+        val test = testAlert
+        val geminiLook = geminiState?.takeIf { geminiEnabled && !paused(PauseFeature.GEMINI) }
+            ?.let { state -> geminiLooks[state]?.let { state to it } }
+            ?.takeIf { (_, spec) -> spec.conditions.isVisible(nowMinutes) }
+        val direct = directAlert
+        val battery = batteryConfig
+        val batteryEligible = battery != null &&
+            batteryVisible(battery, nowMinutes) &&
+            batteryLayerWantsToRender(battery, now)
+        val dndShow = dndLayerNow(now, nowMinutes)
+        val timer = countdown?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
+        val filling = fill?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
+
+        return when {
+            test?.split != null -> RenderTarget.Split(
+                reason = "test split ${test.split.animation.id} ${test.split.colors.size} arcs",
+                colors = test.split.colors.toLongArray(),
+                animation = test.split.animation,
+                look = test.split.look,
+                speed = test.split.speed,
+                startedAtMs = test.startedAtMs,
+                effectKey = listOf("test", test),
+                effectRemainingMs = test.expiresAtMs - now
+            )
+            test != null -> RenderTarget.Pattern(
+                reason = "test ${test.look.pattern}",
+                look = test.look,
+                elapsedMs = now - test.startedAtMs,
+                effectKey = listOf("test", test),
+                effectRemainingMs = test.expiresAtMs - now
+            )
+            recording != null -> RenderTarget.Pattern(
+                // Goes over every channel: anything else showing with the camera open would be in
+                // the shot next to it.
+                reason = "recording ${recording.look.pattern} ${hex(recording.look.color)}",
+                look = recording.look,
+                elapsedMs = now - recording.startedAtMs,
+                effectKey = listOf("recording", recording)
+            )
+            dndShow is DndShow.Flash -> {
+                // The on/off flash is the answer to the user switching DND, and only lasts a
+                // moment, so it goes over every channel; whatever it covered carries on once
+                // it's done.
+                dndTarget(dndShow, now)
+            }
+            else -> selectChannelTarget(
+                now = now,
+                nowMinutes = nowMinutes,
+                count = count,
+                call = call,
+                callVisible = callVisible,
+                inCall = inCall,
+                inCallVisible = inCallVisible,
+                geminiLook = geminiLook,
+                direct = direct,
+                timer = timer,
+                filling = filling,
+                dndShow = dndShow,
+                battery = battery,
+                batteryEligible = batteryEligible
+            )
+        }
+    }
+
+    /** Sends [target] to the lights hardware as a looping effect or a single frame. */
+    private fun dispatchTarget(target: RenderTarget, now: Long, count: Int) {
+        val useEffects = effectsEnabled()
+        framesDriving = !useEffects
+        val period = lights.effectPeriodMs
+
+        when (target) {
+            is RenderTarget.Off -> renderOff()
+            is RenderTarget.FillTarget -> {
+                val f = target.fill
+                if (useEffects) {
+                    // Keyed on what the ring shows, so a bar creeping along within one LED, or the
+                    // app's heartbeat, doesn't send the same look again.
+                    showEffect(listOf("fill", f.key, target.litCount, f.color, f.brightness)) {
+                        RingEffect.sample(ProgressFill.LOOP_MS, period, count) { t ->
+                            ProgressFill.frame(f.fraction, f.color, f.brightness, t, count)
                         }
-                    } else {
-                        shownEffectKey = null
-                        ensureSession()
-                        lights.pushFrame(ProgressFill.frame(f.fraction, f.color, f.brightness, now, count))
                     }
+                } else {
+                    pushFrame(ProgressFill.frame(f.fraction, f.color, f.brightness, now, count))
                 }
-                is RenderTarget.CountdownTarget -> {
-                    val c = target.countdown
-                    val total = c.totalMs
-                    val remaining = c.endsAtMs - now
-                    val changes = CountdownRing.changesAhead(total, remaining, count)
-                    nextCountdownStepAtMs = changes.firstOrNull()?.let { c.endsAtMs - it }
-                    if (useEffects) {
-                        // One effect runs as much of the countdown as the hardware will take, so the
-                        // ring keeps draining while the phone sleeps. It is sent again at each step
-                        // while awake, which puts the ring right if the hardware drifted, and when a
-                        // part of a long countdown runs out.
-                        if (countdownEffectEndsAtMs?.let { now >= it } == true) countdownParts++
-                        showEffect(listOf("countdown", c, changes.size, countdownParts), iterations = 1) {
-                            CountdownRing.effect(total, remaining, period, count).also { countdownEffectEndsAtMs = now + it.durationMs }
-                        }
-                        countdownEffectEndsAtMs?.let { partEnd ->
-                            nextCountdownStepAtMs = minOf(nextCountdownStepAtMs ?: partEnd, partEnd)
-                        }
-                    } else {
-                        shownEffectKey = null
-                        ensureSession()
-                        lights.pushFrame(CountdownRing.frame(total, remaining, count))
+            }
+            is RenderTarget.CountdownTarget -> {
+                val c = target.countdown
+                val total = c.totalMs
+                val remaining = c.endsAtMs - now
+                val changes = CountdownRing.changesAhead(total, remaining, count)
+                nextCountdownStepAtMs = changes.firstOrNull()?.let { c.endsAtMs - it }
+                if (useEffects) {
+                    // One effect runs as much of the countdown as the hardware will take, so the
+                    // ring keeps draining while the phone sleeps. It is sent again at each step
+                    // while awake, which puts the ring right if the hardware drifted, and when a
+                    // part of a long countdown runs out.
+                    if (countdownEffectEndsAtMs?.let { now >= it } == true) countdownParts++
+                    showEffect(listOf("countdown", c, changes.size, countdownParts), iterations = 1) {
+                        CountdownRing.effect(total, remaining, period, count).also { countdownEffectEndsAtMs = now + it.durationMs }
                     }
-                }
-                is RenderTarget.Battery -> {
-                    val config = target.config
-                    val low = !batteryCharging && !batteryFull && config.lowWarningEnabled &&
-                        batteryLevel <= config.lowThresholdPercent
-                    if (useEffects) {
-                        val loopMs = PatternRenderer.batteryLoopMs(config.chargingPattern, batteryCharging, batteryFull, low, config.lowPattern)
-                        showEffect(listOf("battery", config, batteryLevel, batteryCharging, batteryFull, low)) {
-                            RingEffect.sample(loopMs, period, count) { t -> batteryFrame(config, low, t, count) }
-                        }
-                    } else {
-                        shownEffectKey = null
-                        ensureSession()
-                        lights.pushFrame(batteryFrame(config, low, now, count))
+                    countdownEffectEndsAtMs?.let { partEnd ->
+                        nextCountdownStepAtMs = minOf(nextCountdownStepAtMs ?: partEnd, partEnd)
                     }
+                } else {
+                    pushFrame(CountdownRing.frame(total, remaining, count))
                 }
-                is RenderTarget.Split -> {
-                    if (useEffects) {
-                        val loopMs = PatternRenderer.splitLoopMs(target.animation, target.colors.size, count, target.speed)
-                        val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                        showEffect(target.effectKey, iterations) {
-                            RingEffect.sample(loopMs, period, count) { t ->
-                                renderer.renderSplitFrame(target.colors, target.look, t, count, target.animation, target.speed)
-                            }
+            }
+            is RenderTarget.Battery -> {
+                val config = target.config
+                val low = !batteryCharging && !batteryFull && config.lowWarningEnabled &&
+                    batteryLevel <= config.lowThresholdPercent
+                if (useEffects) {
+                    val loopMs = PatternRenderer.batteryLoopMs(config.chargingPattern, batteryCharging, batteryFull, low, config.lowPattern)
+                    showEffect(listOf("battery", config, batteryLevel, batteryCharging, batteryFull, low)) {
+                        RingEffect.sample(loopMs, period, count) { t -> batteryFrame(config, low, t, count) }
+                    }
+                } else {
+                    pushFrame(batteryFrame(config, low, now, count))
+                }
+            }
+            is RenderTarget.Split -> {
+                if (useEffects) {
+                    val loopMs = PatternRenderer.splitLoopMs(target.animation, target.colors.size, count, target.speed)
+                    val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
+                    showEffect(target.effectKey, iterations) {
+                        RingEffect.sample(loopMs, period, count) { t ->
+                            renderer.renderSplitFrame(target.colors, target.look, t, count, target.animation, target.speed)
                         }
-                    } else {
-                        shownEffectKey = null
-                        ensureSession()
-                        lights.pushFrame(
-                            renderer.renderSplitFrame(
-                                colors = target.colors,
-                                look = target.look,
-                                elapsedTimeMs = now - target.startedAtMs,
-                                ledCount = count,
-                                animation = target.animation,
-                                speed = target.speed
-                            )
+                    }
+                } else {
+                    pushFrame(
+                        renderer.renderSplitFrame(
+                            colors = target.colors,
+                            look = target.look,
+                            elapsedTimeMs = now - target.startedAtMs,
+                            ledCount = count,
+                            animation = target.animation,
+                            speed = target.speed
                         )
-                    }
+                    )
                 }
-                is RenderTarget.Pattern -> {
-                    if (target.look.pattern.equals("off", ignoreCase = true)) {
-                        renderOff()
-                    } else if (useEffects) {
-                        val loopMs = target.look.speedMs.coerceAtLeast(200L)
-                        val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                        showEffect(target.effectKey, iterations) { patternEffect(target.look, loopMs) }
-                    } else {
-                        shownEffectKey = null
-                        ensureSession()
-                        lights.pushFrame(
-                            renderer.renderFrame(
-                                pattern = target.look.pattern,
-                                colorLong = target.look.color,
-                                brightness = target.look.brightness,
-                                speedMs = target.look.speedMs,
-                                elapsedTimeMs = target.elapsedMs,
-                                ledCount = count
-                            )
+            }
+            is RenderTarget.Pattern -> {
+                if (target.look.pattern.equals("off", ignoreCase = true)) {
+                    renderOff()
+                } else if (useEffects) {
+                    val loopMs = target.look.speedMs.coerceAtLeast(200L)
+                    val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
+                    showEffect(target.effectKey, iterations) { patternEffect(target.look, loopMs) }
+                } else {
+                    pushFrame(
+                        renderer.renderFrame(
+                            pattern = target.look.pattern,
+                            colorLong = target.look.color,
+                            brightness = target.look.brightness,
+                            speedMs = target.look.speedMs,
+                            elapsedTimeMs = target.elapsedMs,
+                            ledCount = count
                         )
-                    }
+                    )
                 }
             }
         }
+    }
+
+    private fun pushFrame(frame: IntArray) {
+        shownEffectKey = null
+        ensureSession()
+        lights.pushFrame(frame)
     }
 
     private fun renderOff() {
