@@ -17,11 +17,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -1106,10 +1111,22 @@ private fun HomePageToggle(
     )
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val scrollState = rememberScrollState()
+    var viewportWidth by remember { mutableIntStateOf(0) }
+    val tabBounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
+
+    LaunchedEffect(selectedIndex, tabBounds[selectedIndex], viewportWidth) {
+        val (left, width) = tabBounds[selectedIndex] ?: return@LaunchedEffect
+        if (viewportWidth <= 0) return@LaunchedEffect
+        val target = (left + width / 2 - viewportWidth / 2).coerceIn(0, scrollState.maxValue)
+        scrollState.animateScrollTo(target)
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onSizeChanged { viewportWidth = it.width }
+            .horizontalScroll(scrollState)
             // The gap below the strip lives here, not on the pages, so it stays put while they scroll.
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1138,16 +1155,14 @@ private fun HomePageToggle(
                 // 24dp icon plus 12dp either side makes an exact circle at this height. No width
                 // is set, so a selected tab is only as wide as its own label needs.
                 contentPadding = PaddingValues(horizontal = 12.dp),
-                // The selected tab is measured last, into whatever width the icons leave, so on a
-                // narrow screen its label ellipsizes instead of squeezing the icons out of shape.
                 modifier = Modifier
-                    .then(if (selected) Modifier.weight(1f, fill = false) else Modifier)
+                    .onPlaced { tabBounds[index] = it.positionInParent().x.toInt() to it.size.width }
                     .height(TabHeight)
                     .semantics { role = Role.RadioButton }
             ) {
                 Icon(
                     icon,
-                    contentDescription = label,
+                    contentDescription = if (selected) null else label,
                     modifier = Modifier.size(24.dp)
                 )
                 AnimatedVisibility(
