@@ -30,7 +30,6 @@ import com.mwilky.hilight.plus.adb.WirelessAdb
 import com.mwilky.hilight.plus.core.HiLightDaemonService
 import com.mwilky.hilight.plus.core.IHiLightService
 import com.mwilky.hilight.plus.core.ILogSink
-import com.mwilky.hilight.plus.core.LightChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,15 +48,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
 import rikka.shizuku.Shizuku
 
 /**
  * Connection to [HiLightDaemonService], the shell-UID process that drives the ring, plus typed IPC
- * with it. The daemon is started one of two ways ([Method]): by the app itself over the phone's own
- * Wireless debugging once the user has paired ([WirelessAdb]), or by Shizuku for users who run it.
+ * via [DaemonProxy]. The daemon is started one of two ways ([Method]): by the app itself over the
+ * phone's own Wireless debugging once the user has paired ([WirelessAdb]), or by Shizuku for users
+ * who run it.
  */
-class DaemonBridge private constructor(private val app: Application) {
+class DaemonBridge private constructor(
+    private val app: Application,
+    private val ipc: DaemonProxy
+) : DaemonCommands by ipc, DaemonTransport {
 
     enum class Method {
         BUILT_IN,
@@ -280,7 +282,16 @@ class DaemonBridge private constructor(private val app: Application) {
     // the first daemon of the next boot switches it off again.
     private val restoreOffMarker = File(File(app.noBackupFilesDir, "adb"), "restore_wireless_off")
 
+    override val liveService: IHiLightService?
+        get() = service
+
+    override val currentState: State
+        get() = _state.value
+
+    override fun onRemoteFailure(op: String, error: Throwable) = markDead(op, error)
+
     init {
+        ipc.attachTransport(this)
         Shizuku.addRequestPermissionResultListener(permissionListener)
         Shizuku.addBinderReceivedListenerSticky {
             DebugLog.i("HiLightPlus", "Shizuku binder received (sticky)")
@@ -715,13 +726,9 @@ class DaemonBridge private constructor(private val app: Application) {
         SetupNotifier.cancelNetworkApproval(app)
         runCatching { bound.setLogSink(logSink) }
         DebugLog.i("HiLightPlus", "Connected to HiLightDaemonService via $via ($count LEDs)")
-        // Fresh daemon process, or a reconnect after one died: replay whatever battery
-        // config/state was last set so it can't be lost to a connection that wasn't ready yet.
-        lastBatteryConfig?.let { sendBatteryConfig(it) }
-        lastBatteryState?.let { sendBatteryState(it) }
-        lastEntitled?.let { sendEntitled(it) }
-        lastGeminiConfig?.let { sendGeminiConfig(it) }
-        lastDndIndicatorConfig?.let { sendDndIndicatorConfig(it) }
+        // Fresh daemon process, or a reconnect after one died: replay cached configs so nothing
+        // pushed while disconnected is lost.
+        ipc.replayCached()
         onAvailabilityChanged?.invoke()
         _connections.tryEmit(Unit)
         afterConnect(bound, via)
@@ -942,17 +949,6 @@ class DaemonBridge private constructor(private val app: Application) {
         }
     }
 
-    private fun runRemote(op: String, block: (IHiLightService) -> Unit) {
-        val s = service
-        if (s == null) {
-            // Worth seeing in a report: a dropped removeAlert/stopIncomingCall is one way the
-            // ring could be left lit.
-            DebugLog.w("HiLightPlus", "$op dropped: daemon not connected (${_state.value})")
-            return
-        }
-        runCatching { block(s) }.onFailure { markDead(op, it) }
-    }
-
     fun errorText(): String? = _lastError.value
 
     /** Starts [resetDaemon] on the bridge's own scope so UI navigation can't cancel reconnect cleanup. */
@@ -977,462 +973,6 @@ class DaemonBridge private constructor(private val app: Application) {
         _state.value = if (_method.value == Method.BUILT_IN) State.CONNECTING else State.NOT_RUNNING
         onAvailabilityChanged?.invoke()
         scheduleReconnect()
-    }
-
-    /** Whether the LEDs show something other than what the daemon sent. False when unknown. */
-    fun isRingStuck(): Boolean {
-        val s = service ?: return false
-        return runCatching { s.isRingStuck() }
-            .onFailure { markDead("isRingStuck", it) }
-            .getOrDefault(false)
-    }
-
-    /** What the daemon is holding right now, for debug reports. Null when it isn't reachable. */
-    fun dumpDaemonState(): String? {
-        val s = service ?: return null
-        return runCatching { s.dumpState() }
-            .onFailure { markDead("dumpState", it) }
-            .getOrNull()
-    }
-
-    // --- Typed Control Methods ---
-
-    fun triggerAlert(
-        pattern: String,
-        color: Long,
-        brightness: Float,
-        speedMs: Long,
-        durationMs: Long,
-        requiresFaceDown: Boolean = false,
-        dndMode: DndMode = DndMode.ALWAYS,
-        quietHoursMode: QuietHoursMode = QuietHoursMode.ALWAYS,
-        quietStartMinutes: Int = -1,
-        quietEndMinutes: Int = -1
-    ) {
-        DebugLog.i("HiLightPlus", "triggerAlert: pattern=$pattern, color=$color, durationMs=$durationMs, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode, quietHoursMode=$quietHoursMode")
-        runRemote("triggerAlert") {
-            it.triggerAlert(
-                pattern,
-                color,
-                brightness,
-                speedMs,
-                durationMs,
-                requiresFaceDown,
-                dndMode.id,
-                quietHoursMode.id,
-                quietStartMinutes,
-                quietEndMinutes
-            )
-        }
-    }
-
-    fun postAlert(
-        key: String,
-        pattern: String,
-        color: Long,
-        brightness: Float,
-        speedMs: Long,
-        durationMs: Long,
-        requiresFaceDown: Boolean = false,
-        dndMode: DndMode = DndMode.ALWAYS,
-        quietHoursMode: QuietHoursMode = QuietHoursMode.ALWAYS,
-        quietStartMinutes: Int = -1,
-        quietEndMinutes: Int = -1
-    ) {
-        DebugLog.i("HiLightPlus", "postAlert [key=$key]: pattern=$pattern, color=$color, durationMs=$durationMs, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode, quietHoursMode=$quietHoursMode")
-        runRemote("postAlert") {
-            it.postAlert(
-                key,
-                pattern,
-                color,
-                brightness,
-                speedMs,
-                durationMs,
-                requiresFaceDown,
-                dndMode.id,
-                quietHoursMode.id,
-                quietStartMinutes,
-                quietEndMinutes
-            )
-        }
-    }
-
-    fun startIncomingCall(
-        pattern: String,
-        color: Long,
-        brightness: Float,
-        speedMs: Long,
-        requiresFaceDown: Boolean = false,
-        dndMode: DndMode = DndMode.ALWAYS,
-        quietHoursMode: QuietHoursMode = QuietHoursMode.ALWAYS,
-        quietStartMinutes: Int = -1,
-        quietEndMinutes: Int = -1
-    ) {
-        DebugLog.i("HiLightPlus", "startIncomingCall: pattern=$pattern, color=$color, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode, quietHoursMode=$quietHoursMode")
-        runRemote("startIncomingCall") {
-            it.startIncomingCall(
-                pattern,
-                color,
-                brightness,
-                speedMs,
-                requiresFaceDown,
-                dndMode.id,
-                quietHoursMode.id,
-                quietStartMinutes,
-                quietEndMinutes
-            )
-        }
-    }
-
-    fun setDeviceFaceDown(faceDown: Boolean) {
-        runRemote("setDeviceFaceDown") { it.setDeviceFaceDown(faceDown) }
-    }
-
-    fun setDndActive(dndActive: Boolean) {
-        runRemote("setDndActive") { it.setDndActive(dndActive) }
-    }
-
-    fun setDndSuppressEnabled(enabled: Boolean) {
-        runRemote("setDndSuppressEnabled") { it.setDndSuppressEnabled(enabled) }
-    }
-
-    /**
-     * [week] is each day's window, Monday first. A daemon from before setQuietHoursWeek answers it
-     * with false, and then gets [main] for every day through the old call instead. Never both, or a
-     * current daemon would briefly use [main] on every day in between.
-     */
-    fun setQuietHours(enabled: Boolean, main: QuietWindow, week: List<QuietWindow>) {
-        runRemote("setQuietHours") { service ->
-            // A day without quiet hours goes as a start equal to its end.
-            val tookWeek = service.setQuietHoursWeek(
-                enabled,
-                week.map { if (it.isEmpty) 0 else it.startMinutes }.toIntArray(),
-                week.map { if (it.isEmpty) 0 else it.endMinutes }.toIntArray()
-            )
-            if (!tookWeek) service.setQuietHours(enabled, main.startMinutes, main.endMinutes)
-        }
-    }
-
-    fun setCameraHoldEnabled(enabled: Boolean) {
-        runRemote("setCameraHoldEnabled") { it.setCameraHoldEnabled(enabled) }
-    }
-
-    fun setRearCameraActive(active: Boolean) {
-        runRemote("setRearCameraActive") { it.setRearCameraActive(active) }
-    }
-
-    fun startRecordingLight(pattern: String, color: Long, brightness: Float, speedMs: Long) {
-        runRemote("startRecordingLight") { it.startRecordingLight(pattern, color, brightness, speedMs) }
-    }
-
-    fun stopRecordingLight() {
-        runRemote("stopRecordingLight") { it.stopRecordingLight() }
-    }
-
-    fun setInPocket(inPocket: Boolean) {
-        runRemote("setInPocket") { it.setInPocket(inPocket) }
-    }
-
-    /** [show] with [remainingMs] left if it's a timer; see [IHiLightService.setProgress]. */
-    fun setProgress(show: ProgressShow, remainingMs: Long) {
-        runRemote("setProgress") {
-            it.setProgress(
-                show.key,
-                show.totalMs,
-                remainingMs,
-                show.fraction,
-                show.color,
-                show.brightness,
-                show.requiresFaceDown,
-                show.dndMode.id,
-                show.quietHoursMode.id,
-                show.quietStartMinutes ?: -1,
-                show.quietEndMinutes ?: -1
-            )
-        }
-    }
-
-    fun clearProgress() {
-        runRemote("clearProgress") { it.clearCountdown() }
-    }
-
-    /** Null, or a pause that has run out, clears it. The daemon ends a running one on time itself. */
-    fun setPause(pause: PauseState?) {
-        runRemote("setPause") { it.setPause(pause?.untilMillis ?: 0L, pause?.features?.let(PauseFeature::encode).orEmpty()) }
-    }
-
-    fun setSplitRing(enabled: Boolean) {
-        runRemote("setSplitRing") { it.setSplitRing(enabled) }
-    }
-
-    fun setSplitAnimation(animation: SplitAnimation) {
-        runRemote("setSplitAnimation") { it.setSplitAnimation(animation.id) }
-    }
-
-    fun setSplitLook(look: SplitLook) {
-        runRemote("setSplitLook") { it.setSplitLook(look.dimmest, look.brightest, look.steady) }
-    }
-
-    fun stopIncomingCall() {
-        DebugLog.i("HiLightPlus", "stopIncomingCall called")
-        runRemote("stopIncomingCall") { it.stopIncomingCall() }
-    }
-
-    fun startInCall(
-        pattern: String,
-        color: Long,
-        brightness: Float,
-        speedMs: Long,
-        requiresFaceDown: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietStartMinutes: Int,
-        quietEndMinutes: Int
-    ) {
-        runRemote("startInCall") {
-            it.startInCall(
-                pattern,
-                color,
-                brightness,
-                speedMs,
-                requiresFaceDown,
-                dndMode.id,
-                quietHoursMode.id,
-                quietStartMinutes,
-                quietEndMinutes
-            )
-        }
-    }
-
-    fun stopInCall() {
-        DebugLog.i("HiLightPlus", "stopInCall called")
-        runRemote("stopInCall") { it.stopInCall() }
-    }
-
-    fun testAlert(pattern: String, color: Long, brightness: Float, speedMs: Long, durationMs: Long) {
-        DebugLog.i("HiLightPlus", "testAlert: pattern=$pattern, color=$color, durationMs=$durationMs")
-        runRemote("testAlert") { it.testAlert(pattern, color, brightness, speedMs, durationMs) }
-    }
-
-    fun setSplitSpeed(speed: Float) {
-        runRemote("setSplitSpeed") { it.setSplitSpeed(speed) }
-    }
-
-    fun setSplitAnnounceNew(enabled: Boolean) {
-        runRemote("setSplitAnnounceNew") { it.setSplitAnnounceNew(enabled) }
-    }
-
-    fun setChannelOrder(order: List<LightChannel>) {
-        runRemote("setChannelOrder") { it.setChannelOrder(LightChannel.encode(order)) }
-    }
-
-    fun testSplit(colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long) {
-        DebugLog.i("HiLightPlus", "testSplit: ${colors.size} arcs, animation=${animation.id}, $look, speed=$speed, durationMs=$durationMs")
-        runRemote("testSplit") {
-            it.testSplitAtSpeed(colors, animation.id, look.dimmest, look.brightest, look.steady, speed, durationMs)
-        }
-    }
-
-    fun cancelTestAlert() {
-        runRemote("cancelTestAlert") { it.cancelTestAlert() }
-    }
-
-    /**
-     * Battery config/state setters can be called before the daemon has finished (re)connecting
-     * — there's no notification-style event to naturally retry on. So the latest values are
-     * cached here and replayed automatically as soon as [onServiceConnected] fires, instead of
-     * being silently dropped by [runRemote] until something else happens to resend them.
-     */
-    private var lastBatteryConfig: CachedBatteryConfig? = null
-    private var lastBatteryState: CachedBatteryState? = null
-
-    private data class CachedBatteryConfig(
-        val enabled: Boolean,
-        val chargingPattern: BatteryPattern,
-        val lowPattern: LowBatteryPattern,
-        val autoColor: Boolean,
-        val color: Long,
-        val showCharging: Boolean,
-        val lowWarningEnabled: Boolean,
-        val lowThresholdPercent: Int,
-        val fullTimeoutMinutes: Int?,
-        val overridesNotifications: Boolean,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartMinutes: Int?,
-        val quietEndMinutes: Int?
-    )
-
-    private data class CachedBatteryState(val levelPercent: Int, val charging: Boolean, val full: Boolean)
-
-    fun setBatteryConfig(
-        enabled: Boolean,
-        chargingPattern: BatteryPattern,
-        lowPattern: LowBatteryPattern,
-        autoColor: Boolean,
-        color: Long,
-        showCharging: Boolean,
-        lowWarningEnabled: Boolean,
-        lowThresholdPercent: Int,
-        fullTimeoutMinutes: Int?,
-        overridesNotifications: Boolean,
-        requiresFaceDown: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietStartMinutes: Int?,
-        quietEndMinutes: Int?
-    ) {
-        val config = CachedBatteryConfig(
-            enabled, chargingPattern, lowPattern, autoColor, color, showCharging,
-            lowWarningEnabled, lowThresholdPercent, fullTimeoutMinutes,
-            overridesNotifications, requiresFaceDown, dndMode, quietHoursMode,
-            quietStartMinutes, quietEndMinutes
-        )
-        lastBatteryConfig = config
-        sendBatteryConfig(config)
-    }
-
-    private fun sendBatteryConfig(config: CachedBatteryConfig) {
-        runRemote("setBatteryConfig") {
-            it.setBatteryConfig(
-                config.enabled,
-                config.chargingPattern.id,
-                config.lowPattern.id,
-                config.autoColor,
-                config.color,
-                config.showCharging,
-                config.lowWarningEnabled,
-                config.lowThresholdPercent,
-                config.fullTimeoutMinutes ?: -1,
-                config.overridesNotifications,
-                config.requiresFaceDown,
-                config.dndMode.id,
-                // .id (not .name): QuietHoursMode.fromId on the daemon side matches against the
-                // lowercase wire id, same as every other mode sent over this AIDL surface.
-                config.quietHoursMode.id,
-                config.quietStartMinutes ?: -1,
-                config.quietEndMinutes ?: -1
-            )
-        }
-    }
-
-    fun setBatteryState(levelPercent: Int, charging: Boolean, full: Boolean) {
-        val state = CachedBatteryState(levelPercent, charging, full)
-        lastBatteryState = state
-        sendBatteryState(state)
-    }
-
-    private fun sendBatteryState(state: CachedBatteryState) {
-        runRemote("setBatteryState") { it.setBatteryState(state.levelPercent, state.charging, state.full) }
-    }
-
-    fun removeAlert(key: String) {
-        DebugLog.i("HiLightPlus", "removeAlert [key=$key]")
-        runRemote("removeAlert") { it.removeAlert(key) }
-    }
-
-    fun clearAlert() {
-        DebugLog.i("HiLightPlus", "clearAlert called")
-        runRemote("clearAlert") { it.clearAlert() }
-    }
-
-    fun getSecureString(key: String): String? {
-        val s = service ?: return null
-        return runCatching { s.getSecureString(key) }
-            .onFailure { markDead("getSecureString", it) }
-            .getOrNull()
-    }
-
-    fun getGlobalString(key: String): String? {
-        val s = service ?: return null
-        return runCatching { s.getGlobalString(key) }
-            .onFailure { markDead("getGlobalString", it) }
-            .getOrNull()
-    }
-
-    fun putGlobalString(key: String, value: String): Boolean {
-        val s = service ?: return false
-        return runCatching { s.putGlobalString(key, value) }
-            .onFailure { markDead("putGlobalString", it) }
-            .getOrDefault(false)
-    }
-
-    /** Cached and replayed on (re)connect, like the battery config: the daemon boots entitled. */
-    private var lastEntitled: Boolean? = null
-
-    fun setEntitled(entitled: Boolean) {
-        lastEntitled = entitled
-        sendEntitled(entitled)
-    }
-
-    private fun sendEntitled(entitled: Boolean) {
-        runRemote("setEntitled") { it.setEntitled(entitled) }
-    }
-
-    /** Cached and replayed on (re)connect, like the battery config. */
-    private var lastGeminiConfig: Pair<Boolean, String>? = null
-
-    /**
-     * Sends the Gemini takeover config. [enabled] already folds in the master switch and licence;
-     * each state's face-down choice is resolved against [globalOnlyWhenFaceDown] here, as the
-     * battery config's is.
-     */
-    fun setGeminiConfig(settings: GeminiSettings, enabled: Boolean, globalOnlyWhenFaceDown: Boolean) {
-        val states = JSONObject()
-        GeminiState.entries.forEach { state ->
-            val look = settings.look(state)
-            if (!look.isEnabled) return@forEach
-            states.put(state.id, JSONObject().apply {
-                put("pattern", look.pattern.id)
-                put("color", look.color)
-                put("brightness", look.brightness.toDouble())
-                put("speed", look.speed.toDouble())
-                put("requiresFaceDown", look.faceDownMode.requiresFaceDown(globalOnlyWhenFaceDown))
-                put("dndMode", look.dndMode.id)
-                put("quietHoursMode", look.quietHoursMode.id)
-                put("quietStart", look.quietHoursStartMinutes ?: -1)
-                put("quietEnd", look.quietHoursEndMinutes ?: -1)
-            })
-        }
-        val config = enabled to states.toString()
-        lastGeminiConfig = config
-        sendGeminiConfig(config)
-    }
-
-    private fun sendGeminiConfig(config: Pair<Boolean, String>) {
-        runRemote("setGeminiConfig") { it.setGeminiConfig(config.first, config.second) }
-    }
-
-    /** Cached and replayed on (re)connect, like the Gemini config. */
-    private var lastDndIndicatorConfig: Pair<Boolean, String>? = null
-
-    /**
-     * Sends the Do Not Disturb indicator config. [enabled] already folds in the master switch and
-     * licence; face-down is resolved against [globalOnlyWhenFaceDown] here, as for Gemini.
-     */
-    fun setDndIndicatorConfig(settings: DndIndicatorSettings, enabled: Boolean, globalOnlyWhenFaceDown: Boolean) {
-        val json = JSONObject().apply {
-            put("showIndicator", settings.indicatorEnabled)
-            put("pattern", settings.pattern.id)
-            put("color", settings.color)
-            put("brightness", settings.brightness.toDouble())
-            put("speed", settings.speed.toDouble())
-            put("showForSeconds", settings.showFor.seconds ?: -1)
-            put("flashOnChange", settings.flashOnChange)
-            put("overridesBattery", settings.overridesBattery)
-            put("requiresFaceDown", settings.faceDownMode.requiresFaceDown(globalOnlyWhenFaceDown))
-            put("quietHoursMode", settings.quietHoursMode.id)
-            put("quietStart", settings.quietHoursStartMinutes ?: -1)
-            put("quietEnd", settings.quietHoursEndMinutes ?: -1)
-        }
-        val config = enabled to json.toString()
-        lastDndIndicatorConfig = config
-        sendDndIndicatorConfig(config)
-    }
-
-    private fun sendDndIndicatorConfig(config: Pair<Boolean, String>) {
-        runRemote("setDndIndicatorConfig") { it.setDndIndicatorConfig(config.first, config.second) }
     }
 
     /**
@@ -1494,7 +1034,7 @@ class DaemonBridge private constructor(private val app: Application) {
 
         fun get(app: Application): DaemonBridge =
             instance ?: synchronized(this) {
-                instance ?: DaemonBridge(app).also { instance = it }
+                instance ?: DaemonBridge(app, DaemonProxy()).also { instance = it }
             }
     }
 }
