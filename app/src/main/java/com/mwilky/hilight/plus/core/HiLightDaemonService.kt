@@ -569,18 +569,22 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
         } else {
             LightEngine.DndIndicatorSpec(
                 showIndicator = config.optBoolean("showIndicator", true),
-                pattern = pattern,
-                color = config.optLong("color"),
-                brightness = config.optDouble("brightness", 1.0).toFloat(),
-                speedMs = PatternMode.entries.find { it.id == pattern }
-                    ?.speedMs(config.optDouble("speed", 1.0).toFloat()) ?: 1000L,
+                look = LightEngine.AlertLook(
+                    pattern = pattern,
+                    color = config.optLong("color"),
+                    brightness = config.optDouble("brightness", 1.0).toFloat(),
+                    speedMs = PatternMode.entries.find { it.id == pattern }
+                        ?.speedMs(config.optDouble("speed", 1.0).toFloat()) ?: 1000L
+                ),
                 showForMs = config.optInt("showForSeconds", -1).takeIf { it > 0 }?.let { it * 1000L },
                 flashOnChange = config.optBoolean("flashOnChange"),
                 overridesBattery = config.optBoolean("overridesBattery"),
-                requiresFaceDown = config.optBoolean("requiresFaceDown"),
-                quietHoursMode = QuietHoursMode.fromId(config.optString("quietHoursMode")),
-                quietStartOverride = config.optInt("quietStart", -1).takeIf { it >= 0 },
-                quietEndOverride = config.optInt("quietEnd", -1).takeIf { it >= 0 }
+                conditions = LightEngine.AlertConditions(
+                    requiresFaceDown = config.optBoolean("requiresFaceDown"),
+                    quietHoursMode = QuietHoursMode.fromId(config.optString("quietHoursMode")),
+                    quietStartOverride = config.optInt("quietStart", -1).takeIf { it >= 0 },
+                    quietEndOverride = config.optInt("quietEnd", -1).takeIf { it >= 0 }
+                )
             )
         }
         synchronized(stateLock) {
@@ -606,16 +610,20 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
                 put(
                     state,
                     LightEngine.GeminiLookSpec(
-                        pattern = pattern,
-                        color = look.optLong("color"),
-                        brightness = look.optDouble("brightness", 1.0).toFloat(),
-                        speedMs = PatternMode.entries.find { it.id == pattern }
-                            ?.speedMs(look.optDouble("speed", 1.0).toFloat()) ?: 1000L,
-                        requiresFaceDown = look.optBoolean("requiresFaceDown"),
-                        dndMode = DndMode.fromId(look.optString("dndMode")),
-                        quietHoursMode = QuietHoursMode.fromId(look.optString("quietHoursMode")),
-                        quietStartOverride = look.optInt("quietStart", -1).takeIf { it >= 0 },
-                        quietEndOverride = look.optInt("quietEnd", -1).takeIf { it >= 0 }
+                        look = LightEngine.AlertLook(
+                            pattern = pattern,
+                            color = look.optLong("color"),
+                            brightness = look.optDouble("brightness", 1.0).toFloat(),
+                            speedMs = PatternMode.entries.find { it.id == pattern }
+                                ?.speedMs(look.optDouble("speed", 1.0).toFloat()) ?: 1000L
+                        ),
+                        conditions = LightEngine.AlertConditions(
+                            requiresFaceDown = look.optBoolean("requiresFaceDown"),
+                            dndMode = DndMode.fromId(look.optString("dndMode")),
+                            quietHoursMode = QuietHoursMode.fromId(look.optString("quietHoursMode")),
+                            quietStartOverride = look.optInt("quietStart", -1).takeIf { it >= 0 },
+                            quietEndOverride = look.optInt("quietEnd", -1).takeIf { it >= 0 }
+                        )
                     )
                 )
             }

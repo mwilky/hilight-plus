@@ -27,18 +27,28 @@ import com.mwilky.hilight.plus.currentMinutesOfWeek
  */
 class LightEngine {
 
-    data class QueuedAlert(
-        val key: String,
+    /** Visual appearance of a pattern-rendered layer. */
+    data class AlertLook(
         val pattern: String,
         val color: Long,
         val brightness: Float,
-        val speedMs: Long,
+        val speedMs: Long
+    )
+
+    /** Visibility gates evaluated against live device orientation, DND, and quiet hours. */
+    data class AlertConditions(
+        val requiresFaceDown: Boolean = false,
+        val dndMode: DndMode = DndMode.ALWAYS,
+        val quietHoursMode: QuietHoursMode = QuietHoursMode.ALWAYS,
+        val quietStartOverride: Int? = null,
+        val quietEndOverride: Int? = null
+    )
+
+    data class QueuedAlert(
+        val key: String,
+        val look: AlertLook,
         val expiresAtMs: Long,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val conditions: AlertConditions
     )
 
     private val lights = PixelLightsManager()
@@ -90,11 +100,7 @@ class LightEngine {
         val lowThresholdPercent: Int,
         val fullTimeoutMinutes: Int?,
         val overridesNotifications: Boolean,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val conditions: AlertConditions
     )
 
     // Battery indicator layer: renders in the idle slot beneath calls and (unless configured to
@@ -111,32 +117,22 @@ class LightEngine {
     // the battery state; once that stops arriving, the layer goes dark on its own.
     private var batteryStateUpdatedAtMs = 0L
 
-    private data class IncomingCallAlert(
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
+    private data class CallAlert(
+        val look: AlertLook,
         val startedAtMs: Long,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val conditions: AlertConditions
     )
 
     // Incoming calls override notification output without deleting its state.
-    private var incomingCallAlert: IncomingCallAlert? = null
+    private var incomingCallAlert: CallAlert? = null
 
     // The "on a call" look, shown while a call is under way. The app repeats it as a heartbeat;
     // once that stops (the app died mid-call), it goes dark by itself after [IN_CALL_STALE_MS].
-    private var inCallAlert: IncomingCallAlert? = null
+    private var inCallAlert: CallAlert? = null
     private var inCallUpdatedAtMs = 0L
 
     private data class RecordingLight(
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
+        val look: AlertLook,
         val startedAtMs: Long
     )
 
@@ -147,15 +143,8 @@ class LightEngine {
     private var recordingUpdatedAtMs = 0L
 
     private data class DirectAlert(
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val look: AlertLook,
+        val conditions: AlertConditions
     )
 
     // Standard-mode notification / transient alert state.
@@ -165,10 +154,7 @@ class LightEngine {
     private var directAlertSinceMs: Long? = null
 
     private data class TestAlert(
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
+        val look: AlertLook,
         val startedAtMs: Long,
         val expiresAtMs: Long,
         // Set when previewing the split ring instead of a pattern.
@@ -183,15 +169,8 @@ class LightEngine {
 
     /** How the ring looks during one Gemini state, and the conditions it shows under. */
     data class GeminiLookSpec(
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val look: AlertLook,
+        val conditions: AlertConditions
     )
 
     // Taking over from stock Gemini feedback: what Gemini is doing, when it started, and how each
@@ -205,18 +184,12 @@ class LightEngine {
     /** The Do Not Disturb indicator: its look while DND is on, and when it may show. */
     data class DndIndicatorSpec(
         val showIndicator: Boolean,
-        val pattern: String,
-        val color: Long,
-        val brightness: Float,
-        val speedMs: Long,
+        val look: AlertLook,
         // How long after DND turns on the look stays; null for as long as it's on.
         val showForMs: Long?,
         val flashOnChange: Boolean,
         val overridesBattery: Boolean,
-        val requiresFaceDown: Boolean,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?
+        val conditions: AlertConditions
     )
 
     // Do Not Disturb indicator layer: its look shares the idle slot with the battery layer, beneath
@@ -241,11 +214,7 @@ class LightEngine {
         val key: String,
         val totalMs: Long,
         val endsAtMs: Long,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int? = null,
-        val quietEndOverride: Int? = null
+        val conditions: AlertConditions
     )
 
     /** A progress bar [fraction] done, in an app rule's [color], last sent at [updatedAtMs]. */
@@ -254,11 +223,7 @@ class LightEngine {
         val fraction: Float,
         val color: Long,
         val brightness: Float,
-        val requiresFaceDown: Boolean,
-        val dndMode: DndMode,
-        val quietHoursMode: QuietHoursMode,
-        val quietStartOverride: Int?,
-        val quietEndOverride: Int?,
+        val conditions: AlertConditions,
         val updatedAtMs: Long
     )
 
@@ -362,17 +327,10 @@ class LightEngine {
     ) {
         synchronized(lock) {
             val now = SystemClock.elapsedRealtime()
-            incomingCallAlert = IncomingCallAlert(
-                pattern,
-                color,
-                brightness,
-                speedMs,
+            incomingCallAlert = CallAlert(
+                AlertLook(pattern, color, brightness, speedMs),
                 now,
-                requiresFaceDown,
-                dndMode,
-                quietHoursMode,
-                quietStartOverride,
-                quietEndOverride
+                AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
             )
             syncNotificationTimer(now)
             needsSessionReset = true
@@ -400,17 +358,10 @@ class LightEngine {
             val now = SystemClock.elapsedRealtime()
             inCallUpdatedAtMs = now
             val current = inCallAlert
-            val next = IncomingCallAlert(
-                pattern,
-                color,
-                brightness,
-                speedMs,
+            val next = CallAlert(
+                AlertLook(pattern, color, brightness, speedMs),
                 current?.startedAtMs ?: now,
-                requiresFaceDown,
-                dndMode,
-                quietHoursMode,
-                quietStartOverride,
-                quietEndOverride
+                AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
             )
             if (next == current) return
             inCallAlert = next
@@ -429,7 +380,7 @@ class LightEngine {
             val now = SystemClock.elapsedRealtime()
             recordingUpdatedAtMs = now
             val current = recordingLight
-            val next = RecordingLight(pattern, color, brightness, speedMs, current?.startedAtMs ?: now)
+            val next = RecordingLight(AlertLook(pattern, color, brightness, speedMs), current?.startedAtMs ?: now)
             if (next == current) return
             recordingLight = next
             needsSessionReset = true
@@ -492,8 +443,8 @@ class LightEngine {
         synchronized(lock) {
             val now = SystemClock.elapsedRealtime()
             directAlert = DirectAlert(
-                pattern, color, brightness, speedMs,
-                requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride
+                AlertLook(pattern, color, brightness, speedMs),
+                AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
             )
             if (durationMs <= 0L) {
                 directAlertSinceMs = now
@@ -534,18 +485,12 @@ class LightEngine {
         synchronized(lock) {
             val now = SystemClock.elapsedRealtime()
             val expiresAt = if (durationMs <= 0L) Long.MAX_VALUE else now + durationMs
+            val conditions = AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
             val alert = QueuedAlert(
                 key = key,
-                pattern = pattern,
-                color = color,
-                brightness = brightness,
-                speedMs = speedMs,
+                look = AlertLook(pattern, color, brightness, speedMs),
                 expiresAtMs = expiresAt,
-                requiresFaceDown = requiresFaceDown,
-                dndMode = dndMode,
-                quietHoursMode = quietHoursMode,
-                quietStartOverride = quietStartOverride,
-                quietEndOverride = quietEndOverride
+                conditions = conditions
             )
 
             // Remove any existing entry with this key
@@ -558,7 +503,7 @@ class LightEngine {
                 currentAlertIndex = 0
                 cycleStartTimeMs = now
             }
-            if (notificationVisible(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)) {
+            if (conditions.isNotificationVisible()) {
                 needsSessionReset = true
                 // Only matters once there are arcs to come back to; a lone alert plays its own
                 // pattern anyway. Checked as the ring is drawn, since the others may yet go.
@@ -577,7 +522,7 @@ class LightEngine {
     fun testAlert(pattern: String, color: Long, brightness: Float, speedMs: Long, durationMs: Long) {
         synchronized(lock) {
             val now = SystemClock.elapsedRealtime()
-            testAlert = TestAlert(pattern, color, brightness, speedMs, now, now + durationMs.coerceIn(0L, MAX_TEST_MS))
+            testAlert = TestAlert(AlertLook(pattern, color, brightness, speedMs), now, now + durationMs.coerceIn(0L, MAX_TEST_MS))
             needsSessionReset = true
             DebugLog.i(TAG, "testAlert: pattern=$pattern, color=$color, durationMs=$durationMs")
             wake()
@@ -593,7 +538,7 @@ class LightEngine {
         synchronized(lock) {
             val now = SystemClock.elapsedRealtime()
             val split = SplitTest(colors.take(PatternRenderer.MAX_SPLIT_SEGMENTS), animation, look, speed)
-            testAlert = TestAlert("split", 0L, 1f, 0L, now, now + durationMs.coerceIn(0L, MAX_TEST_MS), split)
+            testAlert = TestAlert(AlertLook("split", 0L, 1f, 0L), now, now + durationMs.coerceIn(0L, MAX_TEST_MS), split)
             needsSessionReset = true
             DebugLog.i(TAG, "testSplit: ${split.colors.size} arcs, ${animation.id}, $look, speed=$speed, durationMs=$durationMs")
             wake()
@@ -669,7 +614,7 @@ class LightEngine {
             dndIndicator = spec
             if (spec?.flashOnChange != true) dndFlash = null
             onLiveConditionChanged()
-            DebugLog.i(TAG, "setDndIndicatorConfig: ${spec?.let { "${it.pattern}, indicator=${it.showIndicator}, showFor=${it.showForMs}, flash=${it.flashOnChange}, overBattery=${it.overridesBattery}" } ?: "off"}")
+            DebugLog.i(TAG, "setDndIndicatorConfig: ${spec?.let { "${it.look.pattern}, indicator=${it.showIndicator}, showFor=${it.showForMs}, flash=${it.flashOnChange}, overBattery=${it.overridesBattery}" } ?: "off"}")
         }
     }
 
@@ -841,8 +786,8 @@ class LightEngine {
             batteryConfig = BatteryConfig(
                 enabled, chargingPattern, lowPattern, autoColor, color, showCharging,
                 lowWarningEnabled, lowThresholdPercent, fullTimeoutMinutes,
-                overridesNotifications, requiresFaceDown, dndMode, quietHoursMode,
-                quietStartOverride, quietEndOverride
+                overridesNotifications,
+                AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
             )
             onLiveConditionChanged()
             DebugLog.i(TAG, "setBatteryConfig: enabled=$enabled, chargingPattern=$chargingPattern, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode")
@@ -892,8 +837,8 @@ class LightEngine {
                 countdown = null
             } else {
                 countdown = Countdown(
-                    key, total, SystemClock.elapsedRealtime() + remaining, requiresFaceDown, dndMode, quietHoursMode,
-                    quietStartOverride, quietEndOverride
+                    key, total, SystemClock.elapsedRealtime() + remaining,
+                    AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride)
                 )
             }
             DebugLog.i(TAG, "setCountdown: ${remaining / 1000}s left of ${total / 1000}s, requiresFaceDown=$requiresFaceDown, dndMode=$dndMode, quietHoursMode=$quietHoursMode")
@@ -922,8 +867,9 @@ class LightEngine {
             countdownEffectEndsAtMs = null
             countdownParts = 0
             fill = Fill(
-                key, fraction.coerceIn(0f, 1f), color, clampBrightness(brightness), requiresFaceDown, dndMode,
-                quietHoursMode, quietStartOverride, quietEndOverride, SystemClock.elapsedRealtime()
+                key, fraction.coerceIn(0f, 1f), color, clampBrightness(brightness),
+                AlertConditions(requiresFaceDown, dndMode, quietHoursMode, quietStartOverride, quietEndOverride),
+                SystemClock.elapsedRealtime()
             )
             // Repeats are the app's heartbeat and a bar creeps along a percent at a time; only a
             // change the ring shows is worth a line.
@@ -1161,14 +1107,7 @@ class LightEngine {
             }
             syncNotificationTimer(now)
             val call = incomingCallAlert
-            val callVisible = call != null && !paused(PauseFeature.CALLS) && alertVisible(
-                call.requiresFaceDown,
-                call.dndMode,
-                call.quietHoursMode,
-                call.quietStartOverride,
-                call.quietEndOverride,
-                nowMinutes
-            )
+            val callVisible = call != null && !paused(PauseFeature.CALLS) && call.conditions.isVisible(nowMinutes)
 
             if (inCallAlert != null && now - inCallUpdatedAtMs >= IN_CALL_STALE_MS) {
                 inCallAlert = null
@@ -1178,14 +1117,7 @@ class LightEngine {
             // Held to the ear, the proximity sensor reads as a pocket, so pocket mode doesn't
             // apply here; the rear camera and a pause still do.
             val inCallVisible = inCall != null && !cameraHeld && pause?.pauses(PauseFeature.CALLS) != true &&
-                alertVisible(
-                    inCall.requiresFaceDown,
-                    inCall.dndMode,
-                    inCall.quietHoursMode,
-                    inCall.quietStartOverride,
-                    inCall.quietEndOverride,
-                    nowMinutes
-                )
+                inCall.conditions.isVisible(nowMinutes)
 
             if (recordingLight != null && now - recordingUpdatedAtMs >= RECORDING_STALE_MS) {
                 recordingLight = null
@@ -1216,16 +1148,7 @@ class LightEngine {
             }
             val geminiLook = geminiState?.takeIf { geminiEnabled && !paused(PauseFeature.GEMINI) }
                 ?.let { state -> geminiLooks[state]?.let { state to it } }
-                ?.takeIf { (_, look) ->
-                    alertVisible(
-                        look.requiresFaceDown,
-                        look.dndMode,
-                        look.quietHoursMode,
-                        look.quietStartOverride,
-                        look.quietEndOverride,
-                        nowMinutes
-                    )
-                }
+                ?.takeIf { (_, spec) -> spec.conditions.isVisible(nowMinutes) }
 
             if (directAlert != null && directAlertSinceMs == null && directAlertTimer.remainingMs(now) == 0L) {
                 directAlert = null
@@ -1270,14 +1193,8 @@ class LightEngine {
                 fill = null
                 DebugLog.w(TAG, "Progress fill not repeated for ${FILL_STALE_MS / 1000}s; clearing it")
             }
-            val timer = countdown?.takeIf {
-                !paused(PauseFeature.NOTIFICATIONS) &&
-                    alertVisible(it.requiresFaceDown, it.dndMode, it.quietHoursMode, it.quietStartOverride, it.quietEndOverride, nowMinutes)
-            }
-            val filling = fill?.takeIf {
-                !paused(PauseFeature.NOTIFICATIONS) &&
-                    alertVisible(it.requiresFaceDown, it.dndMode, it.quietHoursMode, it.quietStartOverride, it.quietEndOverride, nowMinutes)
-            }
+            val timer = countdown?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
+            val filling = fill?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
             var renderCountdown: Countdown? = null
             var renderFill: Fill? = null
             nextCountdownStepAtMs = null
@@ -1311,22 +1228,22 @@ class LightEngine {
                 effectKey = listOf("test", test)
                 effectRemainingMs = test.expiresAtMs - now
             } else if (test != null) {
-                reason = "test ${test.pattern}"
-                currentPattern = test.pattern
-                currentColor = test.color
-                currentBrightness = test.brightness
-                currentSpeed = test.speedMs
+                reason = "test ${test.look.pattern}"
+                currentPattern = test.look.pattern
+                currentColor = test.look.color
+                currentBrightness = test.look.brightness
+                currentSpeed = test.look.speedMs
                 elapsedMs = now - test.startedAtMs
                 effectKey = listOf("test", test)
                 effectRemainingMs = test.expiresAtMs - now
             } else if (recording != null) {
                 // Goes over every channel: anything else showing with the camera open would be in
                 // the shot next to it.
-                reason = "recording ${recording.pattern} ${hex(recording.color)}"
-                currentPattern = recording.pattern
-                currentColor = recording.color
-                currentBrightness = recording.brightness
-                currentSpeed = recording.speedMs
+                reason = "recording ${recording.look.pattern} ${hex(recording.look.color)}"
+                currentPattern = recording.look.pattern
+                currentColor = recording.look.color
+                currentBrightness = recording.look.brightness
+                currentSpeed = recording.look.speedMs
                 elapsedMs = now - recording.startedAtMs
                 effectKey = listOf("recording", recording)
             } else if (dndShow is DndShow.Flash) {
@@ -1343,47 +1260,43 @@ class LightEngine {
                     when (channel) {
                         LightChannel.CALLS -> {
                             if (call == null || !callVisible) continue@channels
-                            reason = "call ${call.pattern} ${hex(call.color)}"
-                            currentPattern = call.pattern
-                            currentColor = call.color
-                            currentBrightness = call.brightness
-                            currentSpeed = call.speedMs
+                            reason = "call ${call.look.pattern} ${hex(call.look.color)}"
+                            currentPattern = call.look.pattern
+                            currentColor = call.look.color
+                            currentBrightness = call.look.brightness
+                            currentSpeed = call.look.speedMs
                             elapsedMs = now - call.startedAtMs
                             effectKey = listOf("call", call)
                         }
                         LightChannel.IN_CALL -> {
                             if (inCall == null || !inCallVisible) continue@channels
-                            reason = "on a call ${inCall.pattern} ${hex(inCall.color)}"
-                            currentPattern = inCall.pattern
-                            currentColor = inCall.color
-                            currentBrightness = inCall.brightness
-                            currentSpeed = inCall.speedMs
+                            reason = "on a call ${inCall.look.pattern} ${hex(inCall.look.color)}"
+                            currentPattern = inCall.look.pattern
+                            currentColor = inCall.look.color
+                            currentBrightness = inCall.look.brightness
+                            currentSpeed = inCall.look.speedMs
                             elapsedMs = now - inCall.startedAtMs
                             effectKey = listOf("inCall", inCall)
                         }
                         LightChannel.GEMINI -> {
                             if (geminiLook == null) continue@channels
-                            val (state, look) = geminiLook
-                            reason = "gemini ${state.id} ${look.pattern}"
-                            currentPattern = look.pattern
-                            currentColor = look.color
-                            currentBrightness = look.brightness
-                            currentSpeed = look.speedMs
+                            val (state, spec) = geminiLook
+                            reason = "gemini ${state.id} ${spec.look.pattern}"
+                            currentPattern = spec.look.pattern
+                            currentColor = spec.look.color
+                            currentBrightness = spec.look.brightness
+                            currentSpeed = spec.look.speedMs
                             elapsedMs = now - geminiStateSinceMs
-                            effectKey = listOf("gemini", state, geminiStateSinceMs, look)
+                            effectKey = listOf("gemini", state, geminiStateSinceMs, spec)
                         }
                         LightChannel.NOTIFICATIONS -> {
                             val eligibleStart = if (activeAlerts.isEmpty()) null else firstEligibleAlertIndex(currentAlertIndex)
-                            if (direct != null && notificationVisible(
-                                    direct.requiresFaceDown, direct.dndMode, direct.quietHoursMode,
-                                    direct.quietStartOverride, direct.quietEndOverride, nowMinutes
-                                )
-                            ) {
-                                reason = "latest-only ${direct.pattern} ${hex(direct.color)}"
-                                currentPattern = direct.pattern
-                                currentColor = direct.color
-                                currentBrightness = direct.brightness
-                                currentSpeed = direct.speedMs
+                            if (direct != null && direct.conditions.isNotificationVisible(nowMinutes)) {
+                                reason = "latest-only ${direct.look.pattern} ${hex(direct.look.color)}"
+                                currentPattern = direct.look.pattern
+                                currentColor = direct.look.color
+                                currentBrightness = direct.look.brightness
+                                currentSpeed = direct.look.speedMs
                                 val since = directAlertSinceMs
                                 elapsedMs = if (since != null) now - since else directAlertTimer.elapsedMs(now)
                                 effectKey = listOf("latest", directGeneration, direct)
@@ -1398,11 +1311,11 @@ class LightEngine {
                                     // the hardware stops by itself; the arcs come back on the next tick after.
                                     val intro = splitIntro!!
                                     val alert = splitIntroAlert(splitAlerts, now)!!
-                                    reason = "split intro ${alert.key} ${alert.pattern}"
-                                    currentPattern = alert.pattern
-                                    currentColor = alert.color
-                                    currentBrightness = alert.brightness
-                                    currentSpeed = alert.speedMs
+                                    reason = "split intro ${alert.key} ${alert.look.pattern}"
+                                    currentPattern = alert.look.pattern
+                                    currentColor = alert.look.color
+                                    currentBrightness = alert.look.brightness
+                                    currentSpeed = alert.look.speedMs
                                     elapsedMs = now - intro.startedAtMs
                                     effectKey = listOf("splitIntro", intro, alert)
                                     effectRemainingMs = splitIntroMs(alert) - elapsedMs
@@ -1413,7 +1326,7 @@ class LightEngine {
                                         splitStartedAtMs = now
                                     }
                                     reason = "split ${splitAnimation.id} $keys"
-                                    splitColors = LongArray(minOf(splitAlerts.size, PatternRenderer.MAX_SPLIT_SEGMENTS)) { splitAlerts[it].color }
+                                    splitColors = LongArray(minOf(splitAlerts.size, PatternRenderer.MAX_SPLIT_SEGMENTS)) { splitAlerts[it].look.color }
                                 } else {
                                     val turns = visibleAlertsNewestFirst(nowMinutes)
                                     reason = "queue ${turns.map { it.key }}"
@@ -1424,7 +1337,7 @@ class LightEngine {
 
                                     // Check if current alert's animation cycle has completed
                                     val currentAlert = activeAlerts[currentAlertIndex]
-                                    val singleCycleDuration = currentAlert.speedMs.coerceAtLeast(300L)
+                                    val singleCycleDuration = currentAlert.look.speedMs.coerceAtLeast(300L)
                                     val alertElapsedInCycle = now - cycleStartTimeMs
 
                                     if (alertElapsedInCycle >= singleCycleDuration) {
@@ -1434,11 +1347,11 @@ class LightEngine {
                                     }
 
                                     val activeAlertToRender = activeAlerts[currentAlertIndex.coerceIn(0, activeAlerts.size - 1)]
-                                    val turnDuration = activeAlertToRender.speedMs.coerceAtLeast(300L)
-                                    currentPattern = activeAlertToRender.pattern
-                                    currentColor = activeAlertToRender.color
-                                    currentBrightness = activeAlertToRender.brightness
-                                    currentSpeed = activeAlertToRender.speedMs
+                                    val turnDuration = activeAlertToRender.look.speedMs.coerceAtLeast(300L)
+                                    currentPattern = activeAlertToRender.look.pattern
+                                    currentColor = activeAlertToRender.look.color
+                                    currentBrightness = activeAlertToRender.look.brightness
+                                    currentSpeed = activeAlertToRender.look.speedMs
 
                                     // Clamp elapsed time strictly within [0, turnDuration]
                                     elapsedMs = (now - cycleStartTimeMs).coerceIn(0L, turnDuration)
@@ -1493,8 +1406,8 @@ class LightEngine {
             // effect or frames, timed so the hardware stops by itself.
             renderDnd?.let { show ->
                 val spec = show.spec
-                currentColor = spec.color
-                currentBrightness = spec.brightness
+                currentColor = spec.look.color
+                currentBrightness = spec.look.brightness
                 when (show) {
                     is DndShow.Flash -> {
                         reason = "dnd flash ${if (show.flash.turningOn) "on" else "off"}"
@@ -1505,9 +1418,9 @@ class LightEngine {
                         effectRemainingMs = PatternRenderer.DND_FLASH_MS - elapsedMs
                     }
                     is DndShow.Look -> {
-                        reason = "dnd ${spec.pattern}"
-                        currentPattern = spec.pattern
-                        currentSpeed = spec.speedMs
+                        reason = "dnd ${spec.look.pattern}"
+                        currentPattern = spec.look.pattern
+                        currentSpeed = spec.look.speedMs
                         elapsedMs = now - dndActiveSinceMs
                         effectKey = listOf("dnd", spec, dndActiveSinceMs)
                         effectRemainingMs = spec.showForMs?.let { dndActiveSinceMs + it - now }
@@ -1734,21 +1647,21 @@ class LightEngine {
             appendLine("channels=${LightChannel.encode(channelOrder)}")
             appendLine("faceDown=$deviceFaceDown, dndActive=$dndActive, dndSuppress=$dndSuppressEnabled, quietHours=$quietHoursEnabled ${describeQuietWeek()}, splitRing=$splitRing (${splitAnimation.id}, $splitLook, speed $splitSpeed, announceNew=$splitAnnounceNew${splitIntro?.let { ", announcing ${it.key}" } ?: ""})")
             appendLine("pause=${describePause()}, rearCamera=$rearCameraActive, cameraHold=$cameraHoldEnabled, inPocket=$inPocket")
-            appendLine("recording=${recordingLight?.let { "${it.pattern} ${hex(it.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - recordingUpdatedAtMs) / 1000}s ago" }}")
-            appendLine("test=${testAlert?.let { "${it.pattern} ${hex(it.color)}, ${it.expiresAtMs - now}ms left" }}")
-            appendLine("gemini=${if (geminiEnabled) "on, ${geminiState?.id ?: "idle"}${geminiState?.let { ", for ${(now - geminiStateSinceMs) / 1000}s" } ?: ""}, looks=${geminiLooks.map { "${it.key.id}:${it.value.pattern}" }}" else "off"}")
+            appendLine("recording=${recordingLight?.let { "${it.look.pattern} ${hex(it.look.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - recordingUpdatedAtMs) / 1000}s ago" }}")
+            appendLine("test=${testAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, ${it.expiresAtMs - now}ms left" }}")
+            appendLine("gemini=${if (geminiEnabled) "on, ${geminiState?.id ?: "idle"}${geminiState?.let { ", for ${(now - geminiStateSinceMs) / 1000}s" } ?: ""}, looks=${geminiLooks.map { "${it.key.id}:${it.value.look.pattern}" }}" else "off"}")
             val dndAge = if (dndStateUpdatedAtMs == 0L) "never" else "${(now - dndStateUpdatedAtMs) / 1000}s ago"
-            appendLine("dndIndicator=${dndIndicator?.let { "${it.pattern} ${hex(it.color)}, indicator=${it.showIndicator}, showFor=${it.showForMs}, flash=${it.flashOnChange}, overBattery=${it.overridesBattery}, faceDown=${it.requiresFaceDown}, quiet=${it.quietHoursMode}" } ?: "off"}, dnd on for ${if (dndActive) "${(now - dndActiveSinceMs) / 1000}s" else "-"}, updated $dndAge, flash=${dndFlash?.let { if (it.turningOn) "on" else "off" }}")
-            appendLine("call=${incomingCallAlert?.let { "${it.pattern} ${hex(it.color)}, ringing ${(now - it.startedAtMs) / 1000}s, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}" }}")
-            appendLine("inCall=${inCallAlert?.let { "${it.pattern} ${hex(it.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - inCallUpdatedAtMs) / 1000}s ago, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}" }}")
-            appendLine("latestOnly=${directAlert?.let { "${it.pattern} ${hex(it.color)}, ${if (directAlertSinceMs != null) "until cleared" else "${directAlertTimer.remainingMs(now)}ms left"}, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}" }}")
+            appendLine("dndIndicator=${dndIndicator?.let { "${it.look.pattern} ${hex(it.look.color)}, indicator=${it.showIndicator}, showFor=${it.showForMs}, flash=${it.flashOnChange}, overBattery=${it.overridesBattery}, faceDown=${it.conditions.requiresFaceDown}, quiet=${it.conditions.quietHoursMode}" } ?: "off"}, dnd on for ${if (dndActive) "${(now - dndActiveSinceMs) / 1000}s" else "-"}, updated $dndAge, flash=${dndFlash?.let { if (it.turningOn) "on" else "off" }}")
+            appendLine("call=${incomingCallAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, ringing ${(now - it.startedAtMs) / 1000}s, ${it.conditions.summary()}" }}")
+            appendLine("inCall=${inCallAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - inCallUpdatedAtMs) / 1000}s ago, ${it.conditions.summary()}" }}")
+            appendLine("latestOnly=${directAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, ${if (directAlertSinceMs != null) "until cleared" else "${directAlertTimer.remainingMs(now)}ms left"}, ${it.conditions.summary()}" }}")
             appendLine("queue (${activeAlerts.size}):")
             activeAlerts.forEach {
                 val expiry = if (it.expiresAtMs == Long.MAX_VALUE) "until dismissed" else "${it.expiresAtMs - now}ms left"
-                appendLine("  ${it.key}: ${it.pattern} ${hex(it.color)}, $expiry, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}")
+                appendLine("  ${it.key}: ${it.look.pattern} ${hex(it.look.color)}, $expiry, ${it.conditions.summary()}")
             }
-            appendLine("countdown=${countdown?.let { "${(it.endsAtMs - now) / 1000}s left of ${it.totalMs / 1000}s, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}" }}")
-            appendLine("fill=${fill?.let { "${(it.fraction * 100).toInt()}% ${hex(it.color)}, updated ${(now - it.updatedAtMs) / 1000}s ago, faceDown=${it.requiresFaceDown}, dnd=${it.dndMode}, quiet=${it.quietHoursMode}" }}")
+            appendLine("countdown=${countdown?.let { "${(it.endsAtMs - now) / 1000}s left of ${it.totalMs / 1000}s, ${it.conditions.summary()}" }}")
+            appendLine("fill=${fill?.let { "${(it.fraction * 100).toInt()}% ${hex(it.color)}, updated ${(now - it.updatedAtMs) / 1000}s ago, ${it.conditions.summary()}" }}")
             val stateAge = if (batteryStateUpdatedAtMs == 0L) "never" else "${(now - batteryStateUpdatedAtMs) / 1000}s ago"
             append("battery=${batteryConfig?.let { "enabled=${it.enabled}, pattern=${it.chargingPattern}, overrides=${it.overridesNotifications}" }}, level=$batteryLevel, charging=$batteryCharging, full=$batteryFull, updated $stateAge")
         }
@@ -1757,7 +1670,7 @@ class LightEngine {
     private fun hex(color: Long): String = "#%08X".format(color and 0xFFFFFFFFL)
 
     /** One loop of [alert]'s pattern, the same length as its turn when alerts take turns. */
-    private fun splitIntroMs(alert: QueuedAlert): Long = alert.speedMs.coerceAtLeast(300L)
+    private fun splitIntroMs(alert: QueuedAlert): Long = alert.look.speedMs.coerceAtLeast(300L)
 
     /**
      * The alert announcing itself before the split ring, if one is: still waiting and visible,
@@ -1776,14 +1689,7 @@ class LightEngine {
     /** Queue order is post order, so the newest alert is last; the split ring shows newest at the top. */
     private fun visibleAlertsNewestFirst(nowMinutes: Int): List<QueuedAlert> =
         activeAlerts.asReversed().filter { alert ->
-            !paused(PauseFeature.NOTIFICATIONS) && alertVisible(
-                alert.requiresFaceDown,
-                alert.dndMode,
-                alert.quietHoursMode,
-                alert.quietStartOverride,
-                alert.quietEndOverride,
-                nowMinutes
-            )
+            !paused(PauseFeature.NOTIFICATIONS) && alert.conditions.isVisible(nowMinutes)
         }
 
     private fun firstEligibleAlertIndex(startIndex: Int): Int? {
@@ -1792,105 +1698,56 @@ class LightEngine {
         val start = startIndex.coerceAtLeast(0) % activeAlerts.size
         for (offset in activeAlerts.indices) {
             val i = (start + offset) % activeAlerts.size
-            val alert = activeAlerts[i]
-            if (alertVisible(
-                    alert.requiresFaceDown,
-                    alert.dndMode,
-                    alert.quietHoursMode,
-                    alert.quietStartOverride,
-                    alert.quietEndOverride,
-                    nowMinutes
-                )
-            ) {
-                return i
-            }
+            if (activeAlerts[i].conditions.isVisible(nowMinutes)) return i
         }
         return null
     }
 
-    private fun shouldRunNotificationTimer(): Boolean {
-        val direct = directAlert ?: return false
-        return notificationVisible(
-            direct.requiresFaceDown,
-            direct.dndMode,
-            direct.quietHoursMode,
-            direct.quietStartOverride,
-            direct.quietEndOverride
-        )
-    }
+    private fun shouldRunNotificationTimer(): Boolean =
+        directAlert?.conditions?.isNotificationVisible() == true
 
     private fun callBlocksNotifications(nowMinutes: Int): Boolean {
         val call = incomingCallAlert ?: return false
         if (channelOrder.indexOf(LightChannel.CALLS) >= channelOrder.indexOf(LightChannel.NOTIFICATIONS)) return false
-        return !paused(PauseFeature.CALLS) && alertVisible(
-            call.requiresFaceDown,
-            call.dndMode,
-            call.quietHoursMode,
-            call.quietStartOverride,
-            call.quietEndOverride,
-            nowMinutes
-        )
+        return !paused(PauseFeature.CALLS) && call.conditions.isVisible(nowMinutes)
     }
 
-    private fun notificationVisible(
-        requiresFaceDown: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietStartOverride: Int?,
-        quietEndOverride: Int?,
-        nowMinutes: Int = currentMinutesOfWeek()
-    ): Boolean = !paused(PauseFeature.NOTIFICATIONS) && AlertRenderPolicy.canShowNotification(
-        callActive = callBlocksNotifications(nowMinutes),
-        requiresFaceDown = requiresFaceDown,
-        deviceFaceDown = deviceFaceDown,
-        dndMode = dndMode,
-        dndSuppressEnabled = dndSuppressEnabled,
-        dndActive = dndActive,
-        quietHoursMode = quietHoursMode,
-        quietHoursEnabled = quietHoursEnabled,
-        quietHoursWeek = quietHoursWeek,
-        quietStartOverride = quietStartOverride,
-        quietEndOverride = quietEndOverride,
-        nowMinutes = nowMinutes
-    )
-
-    private fun alertVisible(
-        requiresFaceDown: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietStartOverride: Int?,
-        quietEndOverride: Int?,
-        nowMinutes: Int = currentMinutesOfWeek()
-    ): Boolean = AlertRenderPolicy.canShowAlert(
-        requiresFaceDown,
-        deviceFaceDown,
-        dndMode,
-        dndSuppressEnabled,
-        dndActive,
-        quietHoursMode,
-        quietHoursEnabled,
-        quietHoursWeek,
-        quietStartOverride,
-        quietEndOverride,
-        nowMinutes
-    )
-
-    private fun batteryVisible(config: BatteryConfig, nowMinutes: Int): Boolean {
-        if (!config.enabled || paused(PauseFeature.BATTERY)) return false
-        return AlertRenderPolicy.canShowAlert(
-            requiresFaceDown = config.requiresFaceDown,
+    private fun AlertConditions.isNotificationVisible(nowMinutes: Int = currentMinutesOfWeek()): Boolean =
+        !paused(PauseFeature.NOTIFICATIONS) && AlertRenderPolicy.canShowNotification(
+            callActive = callBlocksNotifications(nowMinutes),
+            requiresFaceDown = requiresFaceDown,
             deviceFaceDown = deviceFaceDown,
-            dndMode = config.dndMode,
+            dndMode = dndMode,
             dndSuppressEnabled = dndSuppressEnabled,
             dndActive = dndActive,
-            quietHoursMode = config.quietHoursMode,
+            quietHoursMode = quietHoursMode,
             quietHoursEnabled = quietHoursEnabled,
             quietHoursWeek = quietHoursWeek,
-            quietStartOverride = config.quietStartOverride,
-            quietEndOverride = config.quietEndOverride,
+            quietStartOverride = quietStartOverride,
+            quietEndOverride = quietEndOverride,
             nowMinutes = nowMinutes
         )
-    }
+
+    private fun AlertConditions.isVisible(nowMinutes: Int = currentMinutesOfWeek()): Boolean =
+        AlertRenderPolicy.canShowAlert(
+            requiresFaceDown = requiresFaceDown,
+            deviceFaceDown = deviceFaceDown,
+            dndMode = dndMode,
+            dndSuppressEnabled = dndSuppressEnabled,
+            dndActive = dndActive,
+            quietHoursMode = quietHoursMode,
+            quietHoursEnabled = quietHoursEnabled,
+            quietHoursWeek = quietHoursWeek,
+            quietStartOverride = quietStartOverride,
+            quietEndOverride = quietEndOverride,
+            nowMinutes = nowMinutes
+        )
+
+    private fun AlertConditions.summary(): String =
+        "faceDown=$requiresFaceDown, dnd=$dndMode, quiet=$quietHoursMode"
+
+    private fun batteryVisible(config: BatteryConfig, nowMinutes: Int): Boolean =
+        config.enabled && !paused(PauseFeature.BATTERY) && config.conditions.isVisible(nowMinutes)
 
     /** Whether the battery has something worth showing right now (charging, freshly full, or low). */
     private fun batteryLayerWantsToRender(config: BatteryConfig, now: Long): Boolean {
@@ -1934,16 +1791,7 @@ class LightEngine {
     /** What the DND layer would show now, before the idle slot decides between it and the battery. */
     private fun dndLayerNow(now: Long, nowMinutes: Int): DndShow? {
         val spec = dndIndicator ?: return null
-        val visible = !paused(PauseFeature.DND) && AlertRenderPolicy.canShowAlert(
-            requiresFaceDown = spec.requiresFaceDown,
-            deviceFaceDown = deviceFaceDown,
-            quietHoursMode = spec.quietHoursMode,
-            quietHoursEnabled = quietHoursEnabled,
-            quietHoursWeek = quietHoursWeek,
-            quietStartOverride = spec.quietStartOverride,
-            quietEndOverride = spec.quietEndOverride,
-            nowMinutes = nowMinutes
-        )
+        val visible = !paused(PauseFeature.DND) && spec.conditions.isVisible(nowMinutes)
         val flash = dndFlash
         return when (
             AlertRenderPolicy.dndLayer(

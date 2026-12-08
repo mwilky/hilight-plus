@@ -38,7 +38,7 @@ internal class NotificationSlotTracker {
         val wasLatest: Boolean
     )
 
-    private val slots = linkedMapOf<String, MutableSlot>()
+    private val slots = linkedMapOf<String, SlotEntry>()
     private val sourceToSlot = mutableMapOf<String, String>()
     private var latestSourceKey: String? = null
 
@@ -56,19 +56,21 @@ internal class NotificationSlotTracker {
         brightness: Float = DEFAULT_BRIGHTNESS,
         speed: Float = DEFAULT_SPEED
     ): AddResult {
+        val next = Slot(
+            id = slotId,
+            pattern = pattern,
+            color = color,
+            contributors = emptySet(),
+            requiresFaceDown = requiresFaceDown,
+            dndMode = dndMode,
+            quietHoursMode = quietHoursMode,
+            quietStartMinutes = quietStartMinutes,
+            quietEndMinutes = quietEndMinutes,
+            brightness = brightness,
+            speed = speed
+        )
         val previous = sourceToSlot[sourceKey]?.let { slots[it] }
-        val unchanged = previous != null &&
-            previous.id == slotId &&
-            previous.pattern == pattern &&
-            previous.color == color &&
-            previous.requiresFaceDown == requiresFaceDown &&
-            previous.dndMode == dndMode &&
-            previous.quietHoursMode == quietHoursMode &&
-            previous.quietStartMinutes == quietStartMinutes &&
-            previous.quietEndMinutes == quietEndMinutes &&
-            previous.brightness == brightness &&
-            previous.speed == speed &&
-            sourceKey in previous.contributors
+        val unchanged = previous != null && previous.spec == next && sourceKey in previous.contributors
 
         val previousSlotId = sourceToSlot[sourceKey]
         val emptiedSlotId = if (previousSlotId != null && previousSlotId != slotId && detach(sourceKey, previousSlotId)) {
@@ -77,30 +79,20 @@ internal class NotificationSlotTracker {
             null
         }
 
-        val slot = slots.getOrPut(slotId) {
-            MutableSlot(slotId, pattern, color, requiresFaceDown, dndMode, quietHoursMode, quietStartMinutes, quietEndMinutes, brightness, speed)
-        }
-        slot.pattern = pattern
-        slot.color = color
-        slot.requiresFaceDown = requiresFaceDown
-        slot.dndMode = dndMode
-        slot.quietHoursMode = quietHoursMode
-        slot.quietStartMinutes = quietStartMinutes
-        slot.quietEndMinutes = quietEndMinutes
-        slot.brightness = brightness
-        slot.speed = speed
-        slot.contributors.add(sourceKey)
+        val entry = slots.getOrPut(slotId) { SlotEntry(next) }
+        entry.spec = next
+        entry.contributors.add(sourceKey)
         sourceToSlot[sourceKey] = slotId
         // Keep slots and latestSourceKey in sync with what the daemon displays: an unchanged
         // re-post isn't re-sent to the daemon, so it must neither reorder slots nor steal latest.
         if (!unchanged) {
             slots.remove(slotId)
-            slots[slotId] = slot
+            slots[slotId] = entry
             if (becomeLatest) {
                 latestSourceKey = sourceKey
             }
         }
-        return AddResult(slot.snapshot(), changed = !unchanged, emptiedSlotId = emptiedSlotId)
+        return AddResult(entry.snapshot(), changed = !unchanged, emptiedSlotId = emptiedSlotId)
     }
 
     fun remove(sourceKey: String): Removal {
@@ -129,7 +121,7 @@ internal class NotificationSlotTracker {
 
     fun latestSlot(): Slot? = latestSourceKey?.let { sourceToSlot[it] }?.let { slots[it]?.snapshot() }
 
-    fun hasRestrictedSlot(): Boolean = slots.values.any { it.requiresFaceDown }
+    fun hasRestrictedSlot(): Boolean = slots.values.any { it.spec.requiresFaceDown }
 
     fun contributorCount(slotId: String): Int = slots[slotId]?.contributors?.size ?: 0
 
@@ -147,31 +139,10 @@ internal class NotificationSlotTracker {
         return false
     }
 
-    private class MutableSlot(
-        val id: String,
-        var pattern: PatternMode,
-        var color: Long,
-        var requiresFaceDown: Boolean,
-        var dndMode: DndMode,
-        var quietHoursMode: QuietHoursMode,
-        var quietStartMinutes: Int?,
-        var quietEndMinutes: Int?,
-        var brightness: Float,
-        var speed: Float,
+    private class SlotEntry(
+        var spec: Slot,
         val contributors: MutableSet<String> = linkedSetOf()
     ) {
-        fun snapshot(): Slot = Slot(
-            id,
-            pattern,
-            color,
-            contributors.toSet(),
-            requiresFaceDown,
-            dndMode,
-            quietHoursMode,
-            quietStartMinutes,
-            quietEndMinutes,
-            brightness,
-            speed
-        )
+        fun snapshot(): Slot = spec.copy(contributors = contributors.toSet())
     }
 }
