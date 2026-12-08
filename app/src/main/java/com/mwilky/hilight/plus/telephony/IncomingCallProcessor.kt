@@ -289,6 +289,11 @@ internal object IncomingCallProcessor {
         brightness: Float,
         speed: Float
     ) {
+        if (pattern == PatternMode.OFF) {
+            DebugLog.i(TAG, "Matched call rule has pattern OFF -> stopping call lights")
+            stopCallLights(controller)
+            return
+        }
         val requiresFaceDown = faceDownMode.requiresFaceDown(snapshot.isOnlyWhenFaceDown)
         val quietStartOverride = if (quietHoursMode == QuietHoursMode.SKIP) quietStartMinutes else null
         val quietEndOverride = if (quietHoursMode == QuietHoursMode.SKIP) quietEndMinutes else null
