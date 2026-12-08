@@ -669,11 +669,7 @@ data class BatterySettings(
 enum class GeminiState(val id: String, val titleRes: Int) {
     LISTENING("listening", R.string.gemini_state_listening),
     THINKING("thinking", R.string.gemini_state_thinking),
-    REPLYING("replying", R.string.gemini_state_replying);
-
-    companion object {
-        fun fromId(id: String?) = entries.find { it.id == id }
-    }
+    REPLYING("replying", R.string.gemini_state_replying)
 }
 
 /**

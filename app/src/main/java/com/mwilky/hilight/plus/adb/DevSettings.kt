@@ -59,12 +59,6 @@ object DevSettings {
     fun isUsbDebuggingOn(context: Context): Boolean? =
         if (readsOn(context, Settings.Global.ADB_ENABLED)) true else null
 
-    /**
-     * Whether the phone itself says Developer options is on, ignoring Wireless debugging: the app
-     * may have switched that on itself, which proves nothing.
-     */
-    fun reportsDevOptionsOn(context: Context): Boolean = readsOn(context, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
-
     private fun readsOn(context: Context, key: String): Boolean =
         Settings.Global.getInt(context.contentResolver, key, 0) == 1
 

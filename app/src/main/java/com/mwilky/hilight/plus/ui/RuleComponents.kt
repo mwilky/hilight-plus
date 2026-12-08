@@ -120,7 +120,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -1366,31 +1365,4 @@ private fun ColorPickerDialog(
             }
         }
     )
-}
-
-@Preview(name = "Rule components", showBackground = true, widthDp = 390)
-@Composable
-private fun RuleComponentsPreview() {
-    val renderer = PatternRenderer()
-    HiLightPlusTheme {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            SectionHero(title = "Call lights", statusText = "On · 3 rules", checked = true, onCheckedChange = {})
-            SectionHero(title = "Notification lights", statusText = "Off", checked = false, onCheckedChange = {})
-            SectionOffHint(stringResource(R.string.section_off_hint))
-            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                RuleListItem(0, 3, "Sarah Connor", PatternMode.PULSE, 0xFFEA4335, FaceDownMode.INHERIT, renderer, true, {}, {}, {})
-                RuleListItem(1, 3, "Mom", PatternMode.BREATHE, 0xFFFF007F, FaceDownMode.ONLY_FACE_DOWN, renderer, false, {}, {}, {})
-                RuleListItem(
-                    2, 3, "Unknown numbers", PatternMode.WAVE, 0xFFFBBC05, FaceDownMode.ALWAYS, renderer, true, {}, {},
-                    dndMode = DndMode.SKIP,
-                    quietHoursMode = QuietHoursMode.ALWAYS
-                )
-            }
-            EmptyRuleHint("No caller rules.",Icons.Rounded.Lightbulb)
-            AddRuleButton("Add contact", Icons.Rounded.Lightbulb, onClick = {})
-        }
-    }
 }

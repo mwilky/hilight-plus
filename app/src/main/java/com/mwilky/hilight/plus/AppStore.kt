@@ -251,10 +251,6 @@ class AppStore private constructor(private val appContext: Context) {
         .map { readMultiAlertMode(it) }
         .distinctUntilChanged()
 
-    val isCycleNotifications: Flow<Boolean> = multiAlertMode
-        .map { it.keepsQueue }
-        .distinctUntilChanged()
-
     val splitAnimation: Flow<SplitAnimation> = appContext.dataStore.data
         .map { SplitAnimation.fromId(it[KEY_SPLIT_ANIMATION]) }
         .distinctUntilChanged()
