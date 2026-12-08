@@ -4,7 +4,6 @@ package com.mwilky.hilight.plus.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Settings
@@ -36,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
@@ -151,19 +151,24 @@ fun HomeScreen(
     var isConfiguringDndIndicator by rememberSaveable { mutableStateOf(false) }
     var isConfiguringCameraLight by rememberSaveable { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
     // Pick Contact for Call
     val callContactPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickContact()
     ) { contactUri: Uri? ->
         if (contactUri != null) {
-            val contactName = resolveContactName(context, contactUri)
-            if (contactName != null) {
-                callRuleBeingEdited = ContactRule(
-                    id = UUID.randomUUID().toString(),
-                    name = contactName,
-                    color = 0xFFEA4335,
-                    pattern = PatternMode.PULSE
-                )
+            scope.launch {
+                val contactName = withContext(Dispatchers.IO) { resolveContactName(context, contactUri) }
+                if (contactName != null) {
+                    callRuleBeingEdited = state.contactRules.firstOrNull {
+                        it.name.equals(contactName, ignoreCase = true)
+                    } ?: ContactRule(
+                        id = UUID.randomUUID().toString(),
+                        name = contactName,
+                        color = 0xFFEA4335,
+                        pattern = PatternMode.PULSE
+                    )
+                }
             }
         }
     }
@@ -173,14 +178,18 @@ fun HomeScreen(
         contract = ActivityResultContracts.PickContact()
     ) { contactUri: Uri? ->
         if (contactUri != null) {
-            val contactName = resolveContactName(context, contactUri)
-            if (contactName != null) {
-                msgRuleBeingEdited = MessageContactRule(
-                    id = UUID.randomUUID().toString(),
-                    name = contactName,
-                    color = 0xFF00E5FF,
-                    pattern = PatternMode.PULSE
-                )
+            scope.launch {
+                val contactName = withContext(Dispatchers.IO) { resolveContactName(context, contactUri) }
+                if (contactName != null) {
+                    msgRuleBeingEdited = state.messageContactRules.firstOrNull {
+                        it.name.equals(contactName, ignoreCase = true)
+                    } ?: MessageContactRule(
+                        id = UUID.randomUUID().toString(),
+                        name = contactName,
+                        color = 0xFF00E5FF,
+                        pattern = PatternMode.PULSE
+                    )
+                }
             }
         }
     }
@@ -630,14 +639,18 @@ fun HomeScreen(
             onDismiss = { isPickingApp = false },
             onAppSelected = { pkg, name ->
                 isPickingApp = false
-                val autoColor = com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, pkg)
-                appRuleBeingEdited = AppNotificationRule(
-                    packageName = pkg,
-                    appName = name,
-                    color = autoColor,
-                    pattern = PatternMode.PULSE,
-                    isAutoColor = true
-                )
+                scope.launch {
+                    val autoColor = withContext(Dispatchers.IO) {
+                        com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, pkg)
+                    }
+                    appRuleBeingEdited = AppNotificationRule(
+                        packageName = pkg,
+                        appName = name,
+                        color = autoColor,
+                        pattern = PatternMode.PULSE,
+                        isAutoColor = true
+                    )
+                }
             }
         )
     }
@@ -685,8 +698,10 @@ fun HomeScreen(
     // App Customizer Dialog
     if (appRuleBeingEdited != null) {
         val rule = appRuleBeingEdited!!
-        val autoColor = remember(rule.packageName) {
-            com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, rule.packageName)
+        val autoColor by produceState<Long?>(initialValue = null, rule.packageName) {
+            value = withContext(Dispatchers.IO) {
+                com.mwilky.hilight.plus.core.AppIconColorExtractor.extractColorForPackage(context, rule.packageName)
+            }
         }
         val channels by remember(rule.packageName) { viewModel.seenChannels(rule.packageName) }
             .collectAsStateWithLifecycle(emptyList())
@@ -1257,7 +1272,7 @@ private val TabHeight = 48.dp
 data class InstalledAppItem(
     val packageName: String,
     val appName: String,
-    val icon: Drawable? = null
+    val iconBitmap: ImageBitmap? = null
 )
 
 /**
@@ -1276,29 +1291,32 @@ fun AppPickerDialog(
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
+        val apps = withContext(Dispatchers.IO) {
             val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
             }
             val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
-            val apps = resolveInfos
+            resolveInfos
                 .map { ri ->
                     val pkg = ri.activityInfo.packageName
                     val label = ri.loadLabel(pm).toString()
-                    val icon = runCatching { ri.loadIcon(pm) }.getOrNull()
-                    InstalledAppItem(pkg, label, icon)
+                    val iconBitmap = runCatching {
+                        ri.loadIcon(pm)?.toBitmap(width = 96, height = 96)?.asImageBitmap()
+                    }.getOrNull()
+                    InstalledAppItem(pkg, label, iconBitmap)
                 }
                 .distinctBy { it.packageName }
                 .sortedBy { it.appName.lowercase() }
-
-            installedApps = apps
-            isLoading = false
         }
+        installedApps = apps
+        isLoading = false
     }
 
-    val filteredApps = installedApps.filter {
-        !alreadyAdded.contains(it.packageName) &&
-            (it.appName.contains(searchQuery, ignoreCase = true) || it.packageName.contains(searchQuery, ignoreCase = true))
+    val filteredApps = remember(installedApps, alreadyAdded, searchQuery) {
+        installedApps.filter {
+            !alreadyAdded.contains(it.packageName) &&
+                (it.appName.contains(searchQuery, ignoreCase = true) || it.packageName.contains(searchQuery, ignoreCase = true))
+        }
     }
 
     AlertDialog(
@@ -1354,9 +1372,9 @@ fun AppPickerDialog(
                                     containerColor = Color.Transparent
                                 ),
                                 leadingContent = {
-                                    if (app.icon != null) {
+                                    if (app.iconBitmap != null) {
                                         Image(
-                                            bitmap = app.icon.toBitmap(width = 96, height = 96).asImageBitmap(),
+                                            bitmap = app.iconBitmap,
                                             contentDescription = app.appName,
                                             modifier = Modifier
                                                 .size(36.dp)
@@ -1418,6 +1436,18 @@ fun resolveContactName(context: Context, contactUri: Uri): String? {
 @Composable
 fun HomeScreenPreviewWithRules() {
     HomeScreenPreviewContent(hasCallRules = true, hasMsgRules = true, hasAppRules = true)
+}
+
+@Preview(name = "Home Screen - Fold Unfolded", showBackground = true, widthDp = 760, heightDp = 844)
+@Composable
+fun HomeScreenPreviewFoldUnfolded() {
+    HomeScreenPreviewContent(hasCallRules = true, hasMsgRules = true, hasAppRules = true)
+}
+
+@Preview(name = "Home Screen - Battery", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun HomeScreenPreviewBattery() {
+    HomeScreenPreviewContent(initialPage = 2)
 }
 
 @Preview(name = "Home Screen - Empty State", showBackground = true, widthDp = 390, heightDp = 844)
