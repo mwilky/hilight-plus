@@ -34,9 +34,7 @@
     </queries>
 
     <application
-        android:allowBackup="true"
-        android:dataExtractionRules="@null"
-        android:fullBackupContent="@null"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -107,7 +105,7 @@
         <!-- Restarts the daemon after a reboot or an app update. -->
         <receiver
             android:name=".DaemonStartReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
