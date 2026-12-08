@@ -36,6 +36,9 @@ import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,6 +120,32 @@ private sealed interface QuietTarget {
  */
 private data class QuietTimeEdit(val target: QuietTarget, val end: Boolean, val pendingStart: Int? = null)
 
+private val QuietTimeEditSaver: Saver<QuietTimeEdit?, Any> = listSaver(
+    save = { edit ->
+        if (edit == null) emptyList()
+        else {
+            val (kind, dayName) = when (val t = edit.target) {
+                QuietTarget.Main -> "main" to null
+                QuietTarget.Weekend -> "weekend" to null
+                is QuietTarget.Day -> "day" to t.day.name
+            }
+            listOf(kind, dayName, edit.end, edit.pendingStart)
+        }
+    },
+    restore = { list ->
+        if (list.isEmpty()) null
+        else {
+            val target = when (list[0] as String) {
+                "main" -> QuietTarget.Main
+                "weekend" -> QuietTarget.Weekend
+                "day" -> QuietTarget.Day(DayOfWeek.valueOf(list[1] as String))
+                else -> return@listSaver null
+            }
+            QuietTimeEdit(target, list[2] as Boolean, list[3] as Int?)
+        }
+    }
+)
+
 @Composable
 fun ConditionsContent(
     isOnlyWhenFaceDown: Boolean,
@@ -141,7 +170,7 @@ fun ConditionsContent(
     onChangeChannelOrder: (List<LightChannel>) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var editing by remember { mutableStateOf<QuietTimeEdit?>(null) }
+    var editing by rememberSaveable(stateSaver = QuietTimeEditSaver) { mutableStateOf<QuietTimeEdit?>(null) }
     val mainWindow = QuietWindow(quietHoursStartMinutes, quietHoursEndMinutes)
     val weekendWindow = quietHoursSchedule.weekend ?: mainWindow
     val locale = Locale.getDefault()

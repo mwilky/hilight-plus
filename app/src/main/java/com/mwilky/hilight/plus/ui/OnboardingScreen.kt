@@ -131,7 +131,7 @@ fun OnboardingScreen(
 ) {
     val context = LocalContext.current
     var currentStep by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
-    var showConnectSkipDialog by remember { mutableStateOf(false) }
+    var showConnectSkipDialog by rememberSaveable { mutableStateOf(false) }
 
     val stockState by NativeHiLightDetector.state.collectAsStateWithLifecycle()
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +95,7 @@ import com.mwilky.hilight.plus.ui.diagnostics.rememberPermissionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.UUID
 
 /**
@@ -122,22 +125,30 @@ fun HomeScreen(
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
 
-    var callRuleBeingEdited by remember { mutableStateOf<ContactRule?>(null) }
-    var isConfiguringFavouriteCalls by remember { mutableStateOf(false) }
-    var isConfiguringOtherContacts by remember { mutableStateOf(false) }
-    var isConfiguringUnknownNumbers by remember { mutableStateOf(false) }
-    var isConfiguringMissedCalls by remember { mutableStateOf(false) }
-    var isConfiguringInCall by remember { mutableStateOf(false) }
+    var callRuleBeingEdited by rememberSaveable(
+        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { ContactRule.fromJson(JSONObject(it)) })
+    ) { mutableStateOf<ContactRule?>(null) }
+    var isConfiguringFavouriteCalls by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringOtherContacts by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringUnknownNumbers by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringMissedCalls by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringInCall by rememberSaveable { mutableStateOf(false) }
 
-    var msgRuleBeingEdited by remember { mutableStateOf<MessageContactRule?>(null) }
-    var appRuleBeingEdited by remember { mutableStateOf<AppNotificationRule?>(null) }
-    var textRuleBeingEdited by remember { mutableStateOf<TextNotificationRule?>(null) }
-    var isPickingApp by remember { mutableStateOf(false) }
-    var isConfiguringDefaultNotif by remember { mutableStateOf(false) }
-    var isConfiguringFavouriteNotif by remember { mutableStateOf(false) }
-    var geminiStateBeingEdited by remember { mutableStateOf<GeminiState?>(null) }
-    var isConfiguringDndIndicator by remember { mutableStateOf(false) }
-    var isConfiguringCameraLight by remember { mutableStateOf(false) }
+    var msgRuleBeingEdited by rememberSaveable(
+        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { MessageContactRule.fromJson(JSONObject(it)) })
+    ) { mutableStateOf<MessageContactRule?>(null) }
+    var appRuleBeingEdited by rememberSaveable(
+        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { AppNotificationRule.fromJson(JSONObject(it)) })
+    ) { mutableStateOf<AppNotificationRule?>(null) }
+    var textRuleBeingEdited by rememberSaveable(
+        stateSaver = nullableJsonSaver({ it.toJson().toString() }, { TextNotificationRule.fromJson(JSONObject(it)) })
+    ) { mutableStateOf<TextNotificationRule?>(null) }
+    var isPickingApp by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringDefaultNotif by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringFavouriteNotif by rememberSaveable { mutableStateOf(false) }
+    var geminiStateBeingEdited by rememberSaveable { mutableStateOf<GeminiState?>(null) }
+    var isConfiguringDndIndicator by rememberSaveable { mutableStateOf(false) }
+    var isConfiguringCameraLight by rememberSaveable { mutableStateOf(false) }
 
     // Pick Contact for Call
     val callContactPickerLauncher = rememberLauncherForActivityResult(
@@ -1206,7 +1217,7 @@ fun AppPickerDialog(
 ) {
     val pm = context.packageManager
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -1325,6 +1336,14 @@ fun AppPickerDialog(
         }
     )
 }
+
+private fun <T> nullableJsonSaver(
+    encode: (T) -> String,
+    decode: (String) -> T
+): Saver<T?, String> = Saver(
+    save = { it?.let(encode) ?: "" },
+    restore = { if (it.isEmpty()) null else runCatching { decode(it) }.getOrNull() }
+)
 
 fun resolveContactName(context: Context, contactUri: Uri): String? {
     var name: String? = null

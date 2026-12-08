@@ -43,6 +43,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,8 +101,8 @@ fun HomeBatteryPage(
     onBatteryChange: (BatterySettings) -> Unit,
     renderer: PatternRenderer
 ) {
-    var editingQuietStart by remember { mutableStateOf(false) }
-    var editingQuietEnd by remember { mutableStateOf(false) }
+    var editingQuietStart by rememberSaveable { mutableStateOf(false) }
+    var editingQuietEnd by rememberSaveable { mutableStateOf(false) }
     // Own window if set, otherwise the Conditions page window, same as a rule shows.
     val quietStart = battery.quietHoursStartMinutes ?: globalQuietStartMinutes
     val quietEnd = battery.quietHoursEndMinutes ?: globalQuietEndMinutes
@@ -611,8 +612,8 @@ private enum class PreviewState { CHARGING, LOW }
  */
 @Composable
 private fun BatteryPreviewCard(battery: BatterySettings, renderer: PatternRenderer) {
-    var previewLevel by remember { mutableFloatStateOf(65f) }
-    var previewState by remember { mutableStateOf(PreviewState.CHARGING) }
+    var previewLevel by rememberSaveable { mutableFloatStateOf(65f) }
+    var previewState by rememberSaveable { mutableStateOf(PreviewState.CHARGING) }
     var frames by remember { mutableStateOf(IntArray(8)) }
 
     LaunchedEffect(battery, previewLevel, previewState) {

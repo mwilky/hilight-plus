@@ -75,6 +75,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -132,6 +135,28 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val TEST_DURATION_MS = 4000L
+
+private val StringSetSaver: Saver<Set<String>, Any> = listSaver(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
+private val NullableTextMatchSaver: Saver<TextMatch?, Any> = listSaver(
+    save = { match ->
+        if (match == null) emptyList()
+        else listOf(match.field.name, match.type.name, match.text, match.packageName, match.appName)
+    },
+    restore = { list ->
+        if (list.isEmpty()) null
+        else TextMatch(
+            field = runCatching { TextMatchField.valueOf(list[0] as String) }.getOrDefault(TextMatchField.MESSAGE),
+            type = runCatching { TextMatchType.valueOf(list[1] as String) }.getOrDefault(TextMatchType.CONTAINS),
+            text = list[2] as String,
+            packageName = list[3] as String?,
+            appName = list[4] as String?
+        )
+    }
+)
 
 data class RuleEditorResult(
     val pattern: PatternMode,
@@ -291,27 +316,31 @@ private fun RuleEditorContent(
     initialExcludedChannels: Set<String> = emptySet(),
     initialLightFor: AppLightFor = AppLightFor.NOTIFICATIONS
 ) {
-    var textMatch by remember(initialTextMatch) { mutableStateOf(initialTextMatch) }
-    var excludedChannels by remember(initialExcludedChannels) { mutableStateOf(initialExcludedChannels) }
-    var lightFor by remember(initialLightFor) { mutableStateOf(initialLightFor) }
+    var textMatch by rememberSaveable(initialTextMatch, stateSaver = NullableTextMatchSaver) {
+        mutableStateOf(initialTextMatch)
+    }
+    var excludedChannels by rememberSaveable(initialExcludedChannels, stateSaver = StringSetSaver) {
+        mutableStateOf(initialExcludedChannels)
+    }
+    var lightFor by rememberSaveable(initialLightFor) { mutableStateOf(initialLightFor) }
     // Timers and progress bars have looks of their own, so the pattern and speed don't apply.
     val progressOnly = channels != null && lightFor == AppLightFor.PROGRESS
-    var isAutoColor by remember(initialAutoColor) { mutableStateOf(initialAutoColor) }
-    var selectedColor by remember(initialColor) {
+    var isAutoColor by rememberSaveable(initialAutoColor) { mutableStateOf(initialAutoColor) }
+    var selectedColor by rememberSaveable(initialColor) {
         mutableLongStateOf(
             if (showAutoColorToggle && initialAutoColor && autoExtractedColor != null) autoExtractedColor else initialColor
         )
     }
-    var selectedPattern by remember(initialPattern) { mutableStateOf(initialPattern) }
-    var selectedBrightness by remember(initialBrightness) { mutableFloatStateOf(initialBrightness) }
-    var selectedSpeed by remember(initialSpeed) { mutableFloatStateOf(initialSpeed) }
-    var selectedFaceDown by remember(initialFaceDown) { mutableStateOf(initialFaceDown) }
-    var selectedDnd by remember(initialDnd) { mutableStateOf(initialDnd) }
-    var selectedQuietHours by remember(initialQuietHours) { mutableStateOf(initialQuietHours) }
-    var quietStartMinutes by remember(initialQuietStart) { mutableIntStateOf(initialQuietStart) }
-    var quietEndMinutes by remember(initialQuietEnd) { mutableIntStateOf(initialQuietEnd) }
-    var editingQuietStart by remember { mutableStateOf(false) }
-    var editingQuietEnd by remember { mutableStateOf(false) }
+    var selectedPattern by rememberSaveable(initialPattern) { mutableStateOf(initialPattern) }
+    var selectedBrightness by rememberSaveable(initialBrightness) { mutableFloatStateOf(initialBrightness) }
+    var selectedSpeed by rememberSaveable(initialSpeed) { mutableFloatStateOf(initialSpeed) }
+    var selectedFaceDown by rememberSaveable(initialFaceDown) { mutableStateOf(initialFaceDown) }
+    var selectedDnd by rememberSaveable(initialDnd) { mutableStateOf(initialDnd) }
+    var selectedQuietHours by rememberSaveable(initialQuietHours) { mutableStateOf(initialQuietHours) }
+    var quietStartMinutes by rememberSaveable(initialQuietStart) { mutableIntStateOf(initialQuietStart) }
+    var quietEndMinutes by rememberSaveable(initialQuietEnd) { mutableIntStateOf(initialQuietEnd) }
+    var editingQuietStart by rememberSaveable { mutableStateOf(false) }
+    var editingQuietEnd by rememberSaveable { mutableStateOf(false) }
 
     // One shared clock drives every ring preview in the editor.
     var clockMs by remember { mutableLongStateOf(0L) }
@@ -702,7 +731,7 @@ private fun RuleEditorContent(
 /** Where to look, how to compare, the text itself and which app: the Match section of a text rule. */
 @Composable
 private fun TextMatchControls(match: TextMatch, onMatchChange: (TextMatch) -> Unit) {
-    var pickingApp by remember { mutableStateOf(false) }
+    var pickingApp by rememberSaveable { mutableStateOf(false) }
     ChoiceGroup(
         title = stringResource(R.string.text_rule_field_title),
         description = stringResource(
@@ -792,7 +821,7 @@ private fun ChannelControls(
     excluded: Set<String>,
     onExcludedChange: (Set<String>) -> Unit
 ) {
-    var pickingChannels by remember { mutableStateOf(false) }
+    var pickingChannels by rememberSaveable { mutableStateOf(false) }
     val litCount = channels.count { it.id !in excluded }
     // Laid out like the text rule's App row, so the editor's tappable rows all look alike.
     ListItem(
