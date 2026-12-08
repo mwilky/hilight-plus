@@ -178,7 +178,7 @@ private fun MainTabs(
             label = "NavTabAnimation"
         ) { tab ->
             when (tab) {
-                NavTab.HOME -> HomeScreen(controller = controller, onSetUpConnection = onSetUpConnection)
+                NavTab.HOME -> HomeScreen(onSetUpConnection = onSetUpConnection)
                 NavTab.CONDITIONS -> ConditionsScreen()
                 NavTab.ABOUT -> AboutScreen(controller = controller, onSetUpConnection = onSetUpConnection)
             }

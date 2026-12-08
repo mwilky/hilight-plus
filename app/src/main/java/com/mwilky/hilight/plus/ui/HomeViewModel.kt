@@ -1,30 +1,38 @@
 package com.mwilky.hilight.plus.ui
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mwilky.hilight.plus.AppNotificationRule
-import com.mwilky.hilight.plus.AppStore
 import com.mwilky.hilight.plus.BatterySettings
 import com.mwilky.hilight.plus.BuiltInStyle
 import com.mwilky.hilight.plus.CameraLightSettings
-import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.DEFAULT_SETTINGS_SNAPSHOT
+import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.DndIndicatorSettings
+import com.mwilky.hilight.plus.GeminiSettings
+import com.mwilky.hilight.plus.Licensing
+import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.MessageContactRule
 import com.mwilky.hilight.plus.MultiAlertMode
+import com.mwilky.hilight.plus.NativeHiLightDetector
+import com.mwilky.hilight.plus.PatternMode
 import com.mwilky.hilight.plus.PauseState
-import com.mwilky.hilight.plus.RuleSort
-import com.mwilky.hilight.plus.RuleStyle
 import com.mwilky.hilight.plus.QuietHoursRepeat
 import com.mwilky.hilight.plus.QuietWindow
+import com.mwilky.hilight.plus.RuleSort
+import com.mwilky.hilight.plus.RuleStyle
 import com.mwilky.hilight.plus.SeenChannel
 import com.mwilky.hilight.plus.SeenChannels
 import com.mwilky.hilight.plus.SettingsSnapshot
 import com.mwilky.hilight.plus.SplitAnimation
 import com.mwilky.hilight.plus.SplitLook
+import com.mwilky.hilight.plus.StockHiLightState
 import com.mwilky.hilight.plus.TextNotificationRule
+import com.mwilky.hilight.plus.core.DeviceOrientationDetector
 import com.mwilky.hilight.plus.core.LightChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +42,8 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
-    private val store = AppStore.get(application)
+    private val controller = LightController.get(application)
+    private val store = controller.store
     private val channels = SeenChannels.get(application)
 
     val uiState: StateFlow<SettingsSnapshot> = store.settingsFlow
@@ -43,6 +52,29 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** The pause in force, or null; turns null by itself when it runs out. */
     val pause: StateFlow<PauseState?> = store.activePause
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val connectionState: StateFlow<DaemonBridge.State> get() = controller.daemon.state
+    val connectionMethod: StateFlow<DaemonBridge.Method> get() = controller.daemon.method
+    val connectionError: StateFlow<String?> get() = controller.daemon.lastError
+    val pairingLost: StateFlow<Boolean> get() = controller.daemon.pairingLost
+    val licenseStatus: StateFlow<Licensing.Status> get() = controller.licensing.status
+    val stockState: StateFlow<StockHiLightState> get() = NativeHiLightDetector.state
+    val motionStalled: StateFlow<Boolean> get() = DeviceOrientationDetector.motionStalled
+
+    fun purchase(activity: Activity) = controller.licensing.purchase(activity)
+    fun disconnectDaemon() = controller.daemon.unbind()
+    fun connectDaemon() = controller.daemon.connectManually()
+    fun requestShizukuPermission() = controller.daemon.requestPermission()
+    fun openShizukuApp(context: Context) = controller.daemon.openShizukuApp(context)
+    fun restartApp(context: Context) = controller.daemon.restartApp(context)
+
+    fun testPattern(pattern: PatternMode, color: Long, durationMs: Long, brightness: Float, speed: Float) =
+        controller.testPattern(pattern, color, durationMs, brightness, speed)
+
+    fun testSplit(colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long) =
+        controller.testSplit(colors, animation, look, speed, durationMs)
+
+    fun cancelTestPattern() = controller.cancelTestPattern()
 
     fun endPause() = launch { store.endPause() }
 

@@ -147,14 +147,14 @@ import kotlin.math.roundToInt
 /** Connection banner state and callbacks shared across every Home pager tab. */
 data class ConnectionBannerState(
     val state: DaemonBridge.State,
-    val method: DaemonBridge.Method,
-    val error: String?,
-    val onDisconnect: () -> Unit,
-    val onConnect: () -> Unit,
-    val onRequestPermission: () -> Unit,
-    val onOpenShizukuApp: () -> Unit,
-    val onRestartApp: () -> Unit,
-    val onSetUp: () -> Unit
+    val method: DaemonBridge.Method = DaemonBridge.Method.BUILT_IN,
+    val error: String? = null,
+    val onDisconnect: () -> Unit = {},
+    val onConnect: () -> Unit = {},
+    val onRequestPermission: () -> Unit = {},
+    val onOpenShizukuApp: () -> Unit = {},
+    val onRestartApp: () -> Unit = {},
+    val onSetUp: () -> Unit = {}
 )
 
 /**

@@ -77,6 +77,37 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 
+/** User callbacks for the Notifications page. */
+data class NotifsPageActions(
+    val onToggleNotifs: (Boolean) -> Unit = {},
+    val onToggleFavouriteNotif: (Boolean) -> Unit = {},
+    val onEditFavouriteNotif: () -> Unit = {},
+    val onToggleDefaultNotif: (Boolean) -> Unit = {},
+    val onEditDefaultNotif: () -> Unit = {},
+    val onToggleMessageRule: (MessageContactRule, Boolean) -> Unit = { _, _ -> },
+    val onEditMessageRule: (MessageContactRule) -> Unit = {},
+    val onDeleteMessageRule: (String) -> Unit = {},
+    val onChangeMessageRuleSort: (RuleSort) -> Unit = {},
+    val onAddMessageContact: () -> Unit = {},
+    val onToggleAppRule: (AppNotificationRule, Boolean) -> Unit = { _, _ -> },
+    val onEditAppRule: (AppNotificationRule) -> Unit = {},
+    val onDeleteAppRule: (String) -> Unit = {},
+    val onChangeAppRuleSort: (RuleSort) -> Unit = {},
+    val onAddApp: () -> Unit = {},
+    val onToggleTextRule: (TextNotificationRule, Boolean) -> Unit = { _, _ -> },
+    val onEditTextRule: (TextNotificationRule) -> Unit = {},
+    val onDeleteTextRule: (String) -> Unit = {},
+    val onAddTextRule: () -> Unit = {},
+    val onChangeDuration: (Int) -> Unit = {},
+    val onChangeMultiAlertMode: (MultiAlertMode) -> Unit = {},
+    val onChangeSplitAnimation: (SplitAnimation) -> Unit = {},
+    val onChangeSplitLook: (SplitLook) -> Unit = {},
+    val onChangeSplitSpeed: (Float) -> Unit = {},
+    val onChangeSplitAnnounceNew: (Boolean) -> Unit = {},
+    val onTestSplit: (colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long) -> Unit = { _, _, _, _, _ -> },
+    val onCancelLedTest: () -> Unit = {}
+)
+
 @Composable
 fun HomeNotifsPage(
     connection: ConnectionBannerState,
@@ -85,33 +116,7 @@ fun HomeNotifsPage(
     permissionState: PermissionState,
     onOpenNotifSettings: () -> Unit,
     state: SettingsSnapshot,
-    onToggleNotifs: (Boolean) -> Unit,
-    onToggleFavouriteNotif: (Boolean) -> Unit,
-    onEditFavouriteNotif: () -> Unit,
-    onToggleDefaultNotif: (Boolean) -> Unit,
-    onEditDefaultNotif: () -> Unit,
-    onToggleMessageRule: (MessageContactRule, Boolean) -> Unit,
-    onEditMessageRule: (MessageContactRule) -> Unit,
-    onDeleteMessageRule: (String) -> Unit,
-    onChangeMessageRuleSort: (RuleSort) -> Unit,
-    onAddMessageContact: () -> Unit,
-    onToggleAppRule: (AppNotificationRule, Boolean) -> Unit,
-    onEditAppRule: (AppNotificationRule) -> Unit,
-    onDeleteAppRule: (String) -> Unit,
-    onChangeAppRuleSort: (RuleSort) -> Unit,
-    onAddApp: () -> Unit,
-    onToggleTextRule: (TextNotificationRule, Boolean) -> Unit,
-    onEditTextRule: (TextNotificationRule) -> Unit,
-    onDeleteTextRule: (String) -> Unit,
-    onAddTextRule: () -> Unit,
-    onChangeDuration: (Int) -> Unit,
-    onChangeMultiAlertMode: (MultiAlertMode) -> Unit,
-    onChangeSplitAnimation: (SplitAnimation) -> Unit,
-    onChangeSplitLook: (SplitLook) -> Unit,
-    onChangeSplitSpeed: (Float) -> Unit,
-    onChangeSplitAnnounceNew: (Boolean) -> Unit,
-    onTestSplit: (colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long) -> Unit,
-    onCancelLedTest: () -> Unit,
+    actions: NotifsPageActions,
     renderer: PatternRenderer
 ) {
     val messageRules = remember(state.messageContactRules, state.messageRuleSort) {
@@ -128,7 +133,7 @@ fun HomeNotifsPage(
             ruleCount = messageRules.size + appRules.size + state.textRules.size
         ),
         enabled = state.isNotificationsEnabled,
-        onEnabledChange = onToggleNotifs,
+        onEnabledChange = actions.onToggleNotifs,
         beforeHero = {
             if (stockState.favoriteMessagesKnown && stockState.favoriteMessagesActive) {
                 FavouriteMessagesStockCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
@@ -151,8 +156,8 @@ fun HomeNotifsPage(
                         quietHoursMode = state.favouriteNotifQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isFavouriteNotifEnabled,
-                        onToggle = onToggleFavouriteNotif,
-                        onEdit = onEditFavouriteNotif
+                        onToggle = actions.onToggleFavouriteNotif,
+                        onEdit = actions.onEditFavouriteNotif
                     )
                     RuleListItem(
                         index = 1,
@@ -166,15 +171,15 @@ fun HomeNotifsPage(
                         quietHoursMode = state.defaultNotifQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isDefaultNotifEnabled,
-                        onToggle = onToggleDefaultNotif,
-                        onEdit = onEditDefaultNotif
+                        onToggle = actions.onToggleDefaultNotif,
+                        onEdit = actions.onEditDefaultNotif
                     )
                 }
 
                 RuleGroupHeader(
                     text = stringResource(R.string.notifs_contact_rules_header, messageRules.size),
                     action = if (messageRules.size > 1) {
-                        { RuleSortButton(state.messageRuleSort, RuleSort.CONTACT_OPTIONS, forContacts = true, onSortChange = onChangeMessageRuleSort) }
+                        { RuleSortButton(state.messageRuleSort, RuleSort.CONTACT_OPTIONS, forContacts = true, onSortChange = actions.onChangeMessageRuleSort) }
                     } else null
                 )
                 AnimatedRuleList(
@@ -194,17 +199,17 @@ fun HomeNotifsPage(
                         quietHoursMode = rule.quietHoursMode,
                         renderer = renderer,
                         isEnabled = rule.isEnabled,
-                        onToggle = { isEnabled -> onToggleMessageRule(rule, isEnabled) },
-                        onEdit = { onEditMessageRule(rule) },
-                        onDelete = { onDeleteMessageRule(rule.id) }
+                        onToggle = { isEnabled -> actions.onToggleMessageRule(rule, isEnabled) },
+                        onEdit = { actions.onEditMessageRule(rule) },
+                        onDelete = { actions.onDeleteMessageRule(rule.id) }
                     )
                 }
-                AddRuleButton(stringResource(R.string.calls_add_contact_btn), Icons.Rounded.PersonAdd, onAddMessageContact)
+                AddRuleButton(stringResource(R.string.calls_add_contact_btn), Icons.Rounded.PersonAdd, actions.onAddMessageContact)
 
                 RuleGroupHeader(
                     text = stringResource(R.string.notifs_app_rules_header, appRules.size),
                     action = if (appRules.size > 1) {
-                        { RuleSortButton(state.appRuleSort, RuleSort.APP_OPTIONS, forContacts = false, onSortChange = onChangeAppRuleSort) }
+                        { RuleSortButton(state.appRuleSort, RuleSort.APP_OPTIONS, forContacts = false, onSortChange = actions.onChangeAppRuleSort) }
                     } else null
                 )
                 AnimatedRuleList(
@@ -237,12 +242,12 @@ fun HomeNotifsPage(
                                 else badgePatternFrame(renderer, rule.pattern, rule.color, rule.speed, t)
                             }
                         },
-                        onToggle = { isEnabled -> onToggleAppRule(rule, isEnabled) },
-                        onEdit = { onEditAppRule(rule) },
-                        onDelete = { onDeleteAppRule(rule.packageName) }
+                        onToggle = { isEnabled -> actions.onToggleAppRule(rule, isEnabled) },
+                        onEdit = { actions.onEditAppRule(rule) },
+                        onDelete = { actions.onDeleteAppRule(rule.packageName) }
                     )
                 }
-                AddRuleButton(stringResource(R.string.notifs_add_app_btn), Icons.Rounded.Add, onAddApp)
+                AddRuleButton(stringResource(R.string.notifs_add_app_btn), Icons.Rounded.Add, actions.onAddApp)
 
                 // Saved order is match order (the first matching rule lights), so there's no sort.
                 val textRules = state.textRules
@@ -264,12 +269,12 @@ fun HomeNotifsPage(
                         quietHoursMode = rule.quietHoursMode,
                         renderer = renderer,
                         isEnabled = rule.isEnabled,
-                        onToggle = { isEnabled -> onToggleTextRule(rule, isEnabled) },
-                        onEdit = { onEditTextRule(rule) },
-                        onDelete = { onDeleteTextRule(rule.id) }
+                        onToggle = { isEnabled -> actions.onToggleTextRule(rule, isEnabled) },
+                        onEdit = { actions.onEditTextRule(rule) },
+                        onDelete = { actions.onDeleteTextRule(rule.id) }
                     )
                 }
-                AddRuleButton(stringResource(R.string.notifs_add_text_rule_btn), Icons.Rounded.Add, onAddTextRule)
+                AddRuleButton(stringResource(R.string.notifs_add_text_rule_btn), Icons.Rounded.Add, actions.onAddTextRule)
 
                 RuleGroupHeader(stringResource(R.string.settings_additional_header))
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -302,7 +307,7 @@ fun HomeNotifsPage(
                                     enabled = !isCycle,
                                     onValueChange = { value ->
                                         val rounded = (value / 30f).roundToInt() * 30
-                                        onChangeDuration(
+                                        actions.onChangeDuration(
                                             if (rounded > 300) NOTIFICATION_DURATION_UNTIL_DISMISSED else rounded.coerceIn(30, 300)
                                         )
                                     },
@@ -333,7 +338,7 @@ fun HomeNotifsPage(
                                         MultiAlertMode.SPLIT to stringResource(R.string.settings_multi_split)
                                     ),
                                     selected = mode,
-                                    onSelect = onChangeMultiAlertMode
+                                    onSelect = actions.onChangeMultiAlertMode
                                 )
                                 AnimatedText(
                                     when (mode) {
@@ -367,19 +372,19 @@ fun HomeNotifsPage(
                                                     SplitAnimation.ROTATE to stringResource(R.string.settings_split_animation_rotate)
                                                 ),
                                                 selected = state.splitAnimation,
-                                                onSelect = onChangeSplitAnimation
+                                                onSelect = actions.onChangeSplitAnimation
                                             )
                                         }
                                         SplitBrightnessControls(
                                             animation = state.splitAnimation,
                                             look = state.splitLook,
-                                            onLookChange = onChangeSplitLook,
+                                            onLookChange = actions.onChangeSplitLook,
                                             titleStyle = headerStyle
                                         )
                                         // Solid holds still, so it has no speed.
                                         SpeedSlider(
                                             speed = state.splitSpeed,
-                                            onSpeedChange = onChangeSplitSpeed,
+                                            onSpeedChange = actions.onChangeSplitSpeed,
                                             enabled = state.splitAnimation != SplitAnimation.SOLID,
                                             titleStyle = headerStyle
                                         )
@@ -390,7 +395,7 @@ fun HomeNotifsPage(
                                                 .toggleable(
                                                     value = state.splitAnnounceNew,
                                                     role = Role.Switch,
-                                                    onValueChange = onChangeSplitAnnounceNew
+                                                    onValueChange = actions.onChangeSplitAnnounceNew
                                                 ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -415,8 +420,8 @@ fun HomeNotifsPage(
                                                 look = state.splitLook,
                                                 speed = state.splitSpeed,
                                                 enabled = connection.state == DaemonBridge.State.CONNECTED,
-                                                onTest = onTestSplit,
-                                                onCancel = onCancelLedTest
+                                                onTest = actions.onTestSplit,
+                                                onCancel = actions.onCancelLedTest
                                             )
                                         }
                                     }

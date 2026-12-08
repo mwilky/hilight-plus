@@ -33,6 +33,26 @@ import com.mwilky.hilight.plus.ui.diagnostics.CallPermissionsCard
 import com.mwilky.hilight.plus.ui.diagnostics.PermissionState
 import com.mwilky.hilight.plus.ui.diagnostics.StockConflictCard
 
+/** User callbacks for the Calls page. */
+data class CallsPageActions(
+    val onToggleCallLights: (Boolean) -> Unit = {},
+    val onToggleFavouriteCalls: (Boolean) -> Unit = {},
+    val onEditFavouriteCalls: () -> Unit = {},
+    val onToggleOtherContacts: (Boolean) -> Unit = {},
+    val onEditOtherContacts: () -> Unit = {},
+    val onToggleUnknownNumbers: (Boolean) -> Unit = {},
+    val onEditUnknownNumbers: () -> Unit = {},
+    val onToggleMissedCalls: (Boolean) -> Unit = {},
+    val onEditMissedCalls: () -> Unit = {},
+    val onToggleInCall: (Boolean) -> Unit = {},
+    val onEditInCall: () -> Unit = {},
+    val onToggleContactRule: (ContactRule, Boolean) -> Unit = { _, _ -> },
+    val onEditContactRule: (ContactRule) -> Unit = {},
+    val onDeleteContactRule: (String) -> Unit = {},
+    val onChangeRuleSort: (RuleSort) -> Unit = {},
+    val onAddContact: () -> Unit = {}
+)
+
 @Composable
 fun HomeCallsPage(
     connection: ConnectionBannerState,
@@ -42,22 +62,7 @@ fun HomeCallsPage(
     onRequestPhonePerms: () -> Unit,
     onOpenAppSettings: () -> Unit,
     state: SettingsSnapshot,
-    onToggleCallLights: (Boolean) -> Unit,
-    onToggleFavouriteCalls: (Boolean) -> Unit,
-    onEditFavouriteCalls: () -> Unit,
-    onToggleOtherContacts: (Boolean) -> Unit,
-    onEditOtherContacts: () -> Unit,
-    onToggleUnknownNumbers: (Boolean) -> Unit,
-    onEditUnknownNumbers: () -> Unit,
-    onToggleMissedCalls: (Boolean) -> Unit,
-    onEditMissedCalls: () -> Unit,
-    onToggleInCall: (Boolean) -> Unit,
-    onEditInCall: () -> Unit,
-    onToggleCallContactRule: (ContactRule, Boolean) -> Unit,
-    onEditCallContactRule: (ContactRule) -> Unit,
-    onDeleteCallContactRule: (String) -> Unit,
-    onChangeCallRuleSort: (RuleSort) -> Unit,
-    onAddCallContact: () -> Unit,
+    actions: CallsPageActions,
     renderer: PatternRenderer
 ) {
     val rules = remember(state.contactRules, state.callRuleSort) {
@@ -68,7 +73,7 @@ fun HomeCallsPage(
         heroTitle = stringResource(R.string.hero_calls_title),
         heroStatusText = heroStatusText(enabled = state.isCallLightsEnabled, ruleCount = rules.size),
         enabled = state.isCallLightsEnabled,
-        onEnabledChange = onToggleCallLights,
+        onEnabledChange = actions.onToggleCallLights,
         beforeHero = {
             if (stockState.known && stockState.favoriteCallsActive) {
                 StockConflictCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
@@ -95,8 +100,8 @@ fun HomeCallsPage(
                         quietHoursMode = state.favouriteCallsQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isFavouriteCallsEnabled,
-                        onToggle = onToggleFavouriteCalls,
-                        onEdit = onEditFavouriteCalls
+                        onToggle = actions.onToggleFavouriteCalls,
+                        onEdit = actions.onEditFavouriteCalls
                     )
                     RuleListItem(
                         index = 1,
@@ -110,8 +115,8 @@ fun HomeCallsPage(
                         quietHoursMode = state.otherContactsQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isOtherContactsEnabled,
-                        onToggle = onToggleOtherContacts,
-                        onEdit = onEditOtherContacts
+                        onToggle = actions.onToggleOtherContacts,
+                        onEdit = actions.onEditOtherContacts
                     )
                     RuleListItem(
                         index = 2,
@@ -125,8 +130,8 @@ fun HomeCallsPage(
                         quietHoursMode = state.unknownNumbersQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isUnknownNumbersEnabled,
-                        onToggle = onToggleUnknownNumbers,
-                        onEdit = onEditUnknownNumbers
+                        onToggle = actions.onToggleUnknownNumbers,
+                        onEdit = actions.onEditUnknownNumbers
                     )
                     RuleListItem(
                         index = 3,
@@ -140,8 +145,8 @@ fun HomeCallsPage(
                         quietHoursMode = state.missedCallsQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isMissedCallsEnabled,
-                        onToggle = onToggleMissedCalls,
-                        onEdit = onEditMissedCalls
+                        onToggle = actions.onToggleMissedCalls,
+                        onEdit = actions.onEditMissedCalls
                     )
                 }
 
@@ -159,15 +164,15 @@ fun HomeCallsPage(
                         quietHoursMode = state.inCallQuietHoursMode,
                         renderer = renderer,
                         isEnabled = state.isInCallEnabled,
-                        onToggle = onToggleInCall,
-                        onEdit = onEditInCall
+                        onToggle = actions.onToggleInCall,
+                        onEdit = actions.onEditInCall
                     )
                 }
 
                 RuleGroupHeader(
                     text = stringResource(R.string.calls_custom_rules_header, rules.size),
                     action = if (rules.size > 1) {
-                        { RuleSortButton(state.callRuleSort, RuleSort.CONTACT_OPTIONS, forContacts = true, onSortChange = onChangeCallRuleSort) }
+                        { RuleSortButton(state.callRuleSort, RuleSort.CONTACT_OPTIONS, forContacts = true, onSortChange = actions.onChangeRuleSort) }
                     } else null
                 )
                 AnimatedRuleList(
@@ -187,12 +192,12 @@ fun HomeCallsPage(
                         quietHoursMode = rule.quietHoursMode,
                         renderer = renderer,
                         isEnabled = rule.isEnabled,
-                        onToggle = { isEnabled -> onToggleCallContactRule(rule, isEnabled) },
-                        onEdit = { onEditCallContactRule(rule) },
-                        onDelete = { onDeleteCallContactRule(rule.id) }
+                        onToggle = { isEnabled -> actions.onToggleContactRule(rule, isEnabled) },
+                        onEdit = { actions.onEditContactRule(rule) },
+                        onDelete = { actions.onDeleteContactRule(rule.id) }
                     )
                 }
-                AddRuleButton(stringResource(R.string.calls_add_contact_btn), Icons.Rounded.PersonAdd, onAddCallContact)
+                AddRuleButton(stringResource(R.string.calls_add_contact_btn), Icons.Rounded.PersonAdd, actions.onAddContact)
     }
 }
 

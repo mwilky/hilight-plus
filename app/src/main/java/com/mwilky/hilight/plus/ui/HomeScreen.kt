@@ -66,7 +66,6 @@ import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.DEFAULT_SETTINGS_SNAPSHOT
 import com.mwilky.hilight.plus.DndIndicatorSettings
 import com.mwilky.hilight.plus.DndMode
-import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.Licensing
 import com.mwilky.hilight.plus.MessageContactRule
 import com.mwilky.hilight.plus.MultiAlertMode
@@ -89,7 +88,6 @@ import com.mwilky.hilight.plus.TextMatchField
 import com.mwilky.hilight.plus.TextMatchType
 import com.mwilky.hilight.plus.TextNotificationRule
 import com.mwilky.hilight.plus.adb.SetupIntents
-import com.mwilky.hilight.plus.core.DeviceOrientationDetector
 import com.mwilky.hilight.plus.core.PatternRenderer
 import com.mwilky.hilight.plus.ui.diagnostics.MotionStalledCard
 import com.mwilky.hilight.plus.ui.diagnostics.PairingLostCard
@@ -109,22 +107,21 @@ import java.util.UUID
  */
 @Composable
 fun HomeScreen(
-    controller: LightController,
     onSetUpConnection: () -> Unit,
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val renderer = remember { PatternRenderer() }
 
-    val stockState by NativeHiLightDetector.state.collectAsStateWithLifecycle()
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
-    val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
-    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
-    val pairingLost by controller.daemon.pairingLost.collectAsStateWithLifecycle()
-    val motionStalled by DeviceOrientationDetector.motionStalled.collectAsStateWithLifecycle()
+    val stockState by viewModel.stockState.collectAsStateWithLifecycle()
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val connectionMethod by viewModel.connectionMethod.collectAsStateWithLifecycle()
+    val connectionError by viewModel.connectionError.collectAsStateWithLifecycle()
+    val pairingLost by viewModel.pairingLost.collectAsStateWithLifecycle()
+    val motionStalled by viewModel.motionStalled.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pause by viewModel.pause.collectAsStateWithLifecycle()
-    val licenseStatus by controller.licensing.status.collectAsStateWithLifecycle()
+    val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
 
     val permissionState = rememberPermissionState()
@@ -181,17 +178,19 @@ fun HomeScreen(
     }
 
     HomeContent(
-        connectionState = connectionState,
-        connectionMethod = connectionMethod,
-        connectionError = connectionError,
+        connection = ConnectionBannerState(
+            state = connectionState,
+            method = connectionMethod,
+            error = connectionError,
+            onDisconnect = viewModel::disconnectDaemon,
+            onConnect = viewModel::connectDaemon,
+            onRequestPermission = viewModel::requestShizukuPermission,
+            onOpenShizukuApp = { viewModel.openShizukuApp(context) },
+            onRestartApp = { viewModel.restartApp(context) },
+            onSetUp = onSetUpConnection
+        ),
         licenseStatus = licenseStatus,
-        onBuy = { activity?.let { controller.licensing.purchase(it) } },
-        onPauseConnection = { controller.daemon.unbind() },
-        onResumeConnection = { controller.daemon.connectManually() },
-        onRequestShizukuPermission = { controller.daemon.requestPermission() },
-        onOpenShizukuApp = { controller.daemon.openShizukuApp(context) },
-        onRestartApp = { controller.daemon.restartApp(context) },
-        onSetUpConnection = onSetUpConnection,
+        onBuy = { activity?.let(viewModel::purchase) },
         pairingLost = pairingLost,
         motionStalled = motionStalled,
         stockState = stockState,
@@ -204,61 +203,57 @@ fun HomeScreen(
         pause = pause,
         onResumePause = viewModel::endPause,
         onChangePause = { context.startActivity(PauseActivity.intent(context)) },
-        onToggleCallLights = viewModel::setCallLightsEnabled,
-        onToggleFavouriteCalls = viewModel::setFavouriteCallsEnabled,
-        onEditFavouriteCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_CALLS) },
-        onToggleOtherContacts = viewModel::setOtherContactsEnabled,
-        onEditOtherContacts = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.OTHER_CONTACTS) },
-        onToggleUnknownNumbers = viewModel::setUnknownNumbersEnabled,
-        onEditUnknownNumbers = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.UNKNOWN_NUMBERS) },
-        onToggleMissedCalls = viewModel::setMissedCallsEnabled,
-        onEditMissedCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.MISSED_CALLS) },
-        onToggleInCall = viewModel::setInCallEnabled,
-        onEditInCall = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.IN_CALL) },
-        onToggleCallContactRule = { rule, isEnabled ->
-            viewModel.saveContactRule(rule.copy(isEnabled = isEnabled))
-        },
-        onEditCallContactRule = { rule -> editingTarget = EditingTarget.CallContact(rule) },
-        onDeleteCallContactRule = viewModel::deleteContactRule,
-        onChangeCallRuleSort = viewModel::setCallRuleSort,
-        onAddCallContact = { callContactPickerLauncher.launch(null) },
-        onToggleNotifs = viewModel::setNotificationsEnabled,
-        onChangeDuration = viewModel::setNotificationDurationSeconds,
-        onChangeMultiAlertMode = viewModel::setMultiAlertMode,
-        onChangeSplitAnimation = viewModel::setSplitAnimation,
-        onChangeSplitLook = viewModel::setSplitLook,
-        onChangeSplitSpeed = viewModel::setSplitSpeed,
-        onChangeSplitAnnounceNew = viewModel::setSplitAnnounceNew,
-        onTestSplit = controller::testSplit,
-        onCancelLedTest = controller::cancelTestPattern,
-        onToggleFavouriteNotif = viewModel::setFavouriteNotifEnabled,
-        onEditFavouriteNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_NOTIF) },
-        onToggleDefaultNotif = viewModel::setDefaultNotifEnabled,
-        onEditDefaultNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.DEFAULT_NOTIF) },
-        onToggleMessageRule = { rule, isEnabled ->
-            viewModel.saveMessageContactRule(rule.copy(isEnabled = isEnabled))
-        },
-        onEditMessageRule = { rule -> editingTarget = EditingTarget.MessageContact(rule) },
-        onDeleteMessageRule = viewModel::deleteMessageContactRule,
-        onChangeMessageRuleSort = viewModel::setMessageRuleSort,
-        onAddMessageContact = { msgContactPickerLauncher.launch(null) },
-        onToggleAppRule = { rule, isEnabled ->
-            viewModel.saveAppRule(rule.copy(isEnabled = isEnabled))
-        },
-        onEditAppRule = { rule -> editingTarget = EditingTarget.AppRule(rule) },
-        onDeleteAppRule = viewModel::deleteAppRule,
-        onChangeAppRuleSort = viewModel::setAppRuleSort,
-        onAddApp = { isPickingApp = true },
-        onToggleTextRule = { rule, isEnabled ->
-            viewModel.saveTextRule(rule.copy(isEnabled = isEnabled))
-        },
-        onEditTextRule = { rule -> editingTarget = EditingTarget.TextRule(rule) },
-        onDeleteTextRule = viewModel::deleteTextRule,
-        onAddTextRule = {
-            editingTarget = EditingTarget.TextRule(
-                TextNotificationRule(id = UUID.randomUUID().toString(), match = TextMatch())
-            )
-        },
+        callsActions = CallsPageActions(
+            onToggleCallLights = viewModel::setCallLightsEnabled,
+            onToggleFavouriteCalls = viewModel::setFavouriteCallsEnabled,
+            onEditFavouriteCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_CALLS) },
+            onToggleOtherContacts = viewModel::setOtherContactsEnabled,
+            onEditOtherContacts = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.OTHER_CONTACTS) },
+            onToggleUnknownNumbers = viewModel::setUnknownNumbersEnabled,
+            onEditUnknownNumbers = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.UNKNOWN_NUMBERS) },
+            onToggleMissedCalls = viewModel::setMissedCallsEnabled,
+            onEditMissedCalls = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.MISSED_CALLS) },
+            onToggleInCall = viewModel::setInCallEnabled,
+            onEditInCall = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.IN_CALL) },
+            onToggleContactRule = { rule, isEnabled -> viewModel.saveContactRule(rule.copy(isEnabled = isEnabled)) },
+            onEditContactRule = { rule -> editingTarget = EditingTarget.CallContact(rule) },
+            onDeleteContactRule = viewModel::deleteContactRule,
+            onChangeRuleSort = viewModel::setCallRuleSort,
+            onAddContact = { callContactPickerLauncher.launch(null) }
+        ),
+        notifsActions = NotifsPageActions(
+            onToggleNotifs = viewModel::setNotificationsEnabled,
+            onToggleFavouriteNotif = viewModel::setFavouriteNotifEnabled,
+            onEditFavouriteNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.FAVOURITE_NOTIF) },
+            onToggleDefaultNotif = viewModel::setDefaultNotifEnabled,
+            onEditDefaultNotif = { editingTarget = EditingTarget.BuiltIn(BuiltInStyle.DEFAULT_NOTIF) },
+            onToggleMessageRule = { rule, isEnabled -> viewModel.saveMessageContactRule(rule.copy(isEnabled = isEnabled)) },
+            onEditMessageRule = { rule -> editingTarget = EditingTarget.MessageContact(rule) },
+            onDeleteMessageRule = viewModel::deleteMessageContactRule,
+            onChangeMessageRuleSort = viewModel::setMessageRuleSort,
+            onAddMessageContact = { msgContactPickerLauncher.launch(null) },
+            onToggleAppRule = { rule, isEnabled -> viewModel.saveAppRule(rule.copy(isEnabled = isEnabled)) },
+            onEditAppRule = { rule -> editingTarget = EditingTarget.AppRule(rule) },
+            onDeleteAppRule = viewModel::deleteAppRule,
+            onChangeAppRuleSort = viewModel::setAppRuleSort,
+            onAddApp = { isPickingApp = true },
+            onToggleTextRule = { rule, isEnabled -> viewModel.saveTextRule(rule.copy(isEnabled = isEnabled)) },
+            onEditTextRule = { rule -> editingTarget = EditingTarget.TextRule(rule) },
+            onDeleteTextRule = viewModel::deleteTextRule,
+            onAddTextRule = {
+                editingTarget = EditingTarget.TextRule(
+                    TextNotificationRule(id = UUID.randomUUID().toString(), match = TextMatch())
+                )
+            },
+            onChangeDuration = viewModel::setNotificationDurationSeconds,
+            onChangeMultiAlertMode = viewModel::setMultiAlertMode,
+            onChangeSplitAnimation = viewModel::setSplitAnimation,
+            onChangeSplitLook = viewModel::setSplitLook,
+            onChangeSplitSpeed = viewModel::setSplitSpeed,
+            onChangeSplitAnnounceNew = viewModel::setSplitAnnounceNew,
+            onTestSplit = viewModel::testSplit,
+            onCancelLedTest = viewModel::cancelTestPattern
+        ),
         onBatteryChange = viewModel::setBattery,
         renderer = renderer,
         onGeminiChange = viewModel::setGemini,
@@ -302,8 +297,8 @@ fun HomeScreen(
             viewModel = viewModel,
             renderer = renderer,
             isConnected = connectionState == DaemonBridge.State.CONNECTED,
-            onTestPattern = controller::testPattern,
-            onCancelTestPattern = controller::cancelTestPattern,
+            onTestPattern = viewModel::testPattern,
+            onCancelTestPattern = viewModel::cancelTestPattern,
             onDismiss = { editingTarget = null }
         )
     }
@@ -673,15 +668,7 @@ private fun HomeRuleEditorDialog(
  */
 @Composable
 fun HomeContent(
-    connectionState: DaemonBridge.State,
-    connectionMethod: DaemonBridge.Method,
-    connectionError: String?,
-    onPauseConnection: () -> Unit,
-    onResumeConnection: () -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onOpenShizukuApp: () -> Unit,
-    onRestartApp: () -> Unit,
-    onSetUpConnection: () -> Unit,
+    connection: ConnectionBannerState,
     pairingLost: Boolean = false,
     motionStalled: Boolean = false,
     stockState: StockHiLightState,
@@ -694,61 +681,14 @@ fun HomeContent(
     pause: PauseState? = null,
     onResumePause: () -> Unit = {},
     onChangePause: () -> Unit = {},
-    // Calls
-    onToggleCallLights: (Boolean) -> Unit,
-    onToggleFavouriteCalls: (Boolean) -> Unit,
-    onEditFavouriteCalls: () -> Unit,
-    onToggleOtherContacts: (Boolean) -> Unit,
-    onEditOtherContacts: () -> Unit,
-    onToggleUnknownNumbers: (Boolean) -> Unit,
-    onEditUnknownNumbers: () -> Unit,
-    onToggleMissedCalls: (Boolean) -> Unit,
-    onEditMissedCalls: () -> Unit,
-    onToggleInCall: (Boolean) -> Unit,
-    onEditInCall: () -> Unit,
-    onToggleCallContactRule: (ContactRule, Boolean) -> Unit,
-    onEditCallContactRule: (ContactRule) -> Unit,
-    onDeleteCallContactRule: (String) -> Unit,
-    onChangeCallRuleSort: (RuleSort) -> Unit,
-    onAddCallContact: () -> Unit,
-    // Notifications
-    onToggleNotifs: (Boolean) -> Unit,
-    onChangeDuration: (Int) -> Unit,
-    onChangeMultiAlertMode: (MultiAlertMode) -> Unit = {},
-    onChangeSplitAnimation: (SplitAnimation) -> Unit = {},
-    onChangeSplitLook: (SplitLook) -> Unit = {},
-    onChangeSplitSpeed: (Float) -> Unit = {},
-    onChangeSplitAnnounceNew: (Boolean) -> Unit = {},
-    onTestSplit: (colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long) -> Unit = { _, _, _, _, _ -> },
-    onCancelLedTest: () -> Unit = {},
-    onToggleFavouriteNotif: (Boolean) -> Unit,
-    onEditFavouriteNotif: () -> Unit,
-    onToggleDefaultNotif: (Boolean) -> Unit,
-    onEditDefaultNotif: () -> Unit,
-    onToggleMessageRule: (MessageContactRule, Boolean) -> Unit,
-    onEditMessageRule: (MessageContactRule) -> Unit,
-    onDeleteMessageRule: (String) -> Unit,
-    onChangeMessageRuleSort: (RuleSort) -> Unit,
-    onAddMessageContact: () -> Unit,
-    onToggleAppRule: (AppNotificationRule, Boolean) -> Unit,
-    onEditAppRule: (AppNotificationRule) -> Unit,
-    onDeleteAppRule: (String) -> Unit,
-    onChangeAppRuleSort: (RuleSort) -> Unit,
-    onAddApp: () -> Unit,
-    onToggleTextRule: (TextNotificationRule, Boolean) -> Unit = { _, _ -> },
-    onEditTextRule: (TextNotificationRule) -> Unit = {},
-    onDeleteTextRule: (String) -> Unit = {},
-    onAddTextRule: () -> Unit = {},
-    // Battery
-    onBatteryChange: (BatterySettings) -> Unit,
+    callsActions: CallsPageActions = CallsPageActions(),
+    notifsActions: NotifsPageActions = NotifsPageActions(),
+    onBatteryChange: (BatterySettings) -> Unit = {},
     renderer: PatternRenderer,
-    // Gemini
     onGeminiChange: (GeminiSettings) -> Unit = {},
     onEditGeminiState: (GeminiState) -> Unit = {},
-    // Do Not Disturb
     onDndChange: (DndIndicatorSettings) -> Unit = {},
     onEditDndIndicator: () -> Unit = {},
-    // Camera
     onCameraChange: (CameraLightSettings) -> Unit = {},
     onEditCameraLight: () -> Unit = {},
     licenseStatus: Licensing.Status? = null,
@@ -785,7 +725,7 @@ fun HomeContent(
                 Spacer(Modifier.height(16.dp))
                 if (pairingLost) {
                     PairingLostCard(
-                        onPairAgain = onSetUpConnection,
+                        onPairAgain = connection.onSetUp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
@@ -808,17 +748,6 @@ fun HomeContent(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
-                val connection = ConnectionBannerState(
-                    state = connectionState,
-                    method = connectionMethod,
-                    error = connectionError,
-                    onDisconnect = onPauseConnection,
-                    onConnect = onResumeConnection,
-                    onRequestPermission = onRequestShizukuPermission,
-                    onOpenShizukuApp = onOpenShizukuApp,
-                    onRestartApp = onRestartApp,
-                    onSetUp = onSetUpConnection
-                )
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -833,22 +762,7 @@ fun HomeContent(
                             onRequestPhonePerms = onRequestPhonePerms,
                             onOpenAppSettings = onOpenAppSettings,
                             state = state,
-                            onToggleCallLights = onToggleCallLights,
-                            onToggleFavouriteCalls = onToggleFavouriteCalls,
-                            onEditFavouriteCalls = onEditFavouriteCalls,
-                            onToggleOtherContacts = onToggleOtherContacts,
-                            onEditOtherContacts = onEditOtherContacts,
-                            onToggleUnknownNumbers = onToggleUnknownNumbers,
-                            onEditUnknownNumbers = onEditUnknownNumbers,
-                            onToggleMissedCalls = onToggleMissedCalls,
-                            onEditMissedCalls = onEditMissedCalls,
-                            onToggleInCall = onToggleInCall,
-                            onEditInCall = onEditInCall,
-                            onToggleCallContactRule = onToggleCallContactRule,
-                            onEditCallContactRule = onEditCallContactRule,
-                            onDeleteCallContactRule = onDeleteCallContactRule,
-                            onChangeCallRuleSort = onChangeCallRuleSort,
-                            onAddCallContact = onAddCallContact,
+                            actions = callsActions,
                             renderer = renderer
                         )
                         1 -> HomeNotifsPage(
@@ -858,33 +772,7 @@ fun HomeContent(
                             permissionState = permissionState,
                             onOpenNotifSettings = onOpenNotifSettings,
                             state = state,
-                            onToggleNotifs = onToggleNotifs,
-                            onToggleFavouriteNotif = onToggleFavouriteNotif,
-                            onEditFavouriteNotif = onEditFavouriteNotif,
-                            onToggleDefaultNotif = onToggleDefaultNotif,
-                            onEditDefaultNotif = onEditDefaultNotif,
-                            onToggleMessageRule = onToggleMessageRule,
-                            onEditMessageRule = onEditMessageRule,
-                            onDeleteMessageRule = onDeleteMessageRule,
-                            onChangeMessageRuleSort = onChangeMessageRuleSort,
-                            onAddMessageContact = onAddMessageContact,
-                            onToggleAppRule = onToggleAppRule,
-                            onEditAppRule = onEditAppRule,
-                            onDeleteAppRule = onDeleteAppRule,
-                            onChangeAppRuleSort = onChangeAppRuleSort,
-                            onAddApp = onAddApp,
-                            onToggleTextRule = onToggleTextRule,
-                            onEditTextRule = onEditTextRule,
-                            onDeleteTextRule = onDeleteTextRule,
-                            onAddTextRule = onAddTextRule,
-                            onChangeDuration = onChangeDuration,
-                            onChangeMultiAlertMode = onChangeMultiAlertMode,
-                            onChangeSplitAnimation = onChangeSplitAnimation,
-                            onChangeSplitLook = onChangeSplitLook,
-                            onChangeSplitSpeed = onChangeSplitSpeed,
-                            onChangeSplitAnnounceNew = onChangeSplitAnnounceNew,
-                            onTestSplit = onTestSplit,
-                            onCancelLedTest = onCancelLedTest,
+                            actions = notifsActions,
                             renderer = renderer
                         )
                         2 -> HomeBatteryPage(
@@ -1310,15 +1198,7 @@ fun HomeScreenPreviewContent(
 
     HiLightPlusTheme {
         HomeContent(
-            connectionState = DaemonBridge.State.CONNECTED,
-            connectionMethod = DaemonBridge.Method.BUILT_IN,
-            connectionError = null,
-            onPauseConnection = {},
-            onResumeConnection = {},
-            onRequestShizukuPermission = {},
-            onOpenShizukuApp = {},
-            onRestartApp = {},
-            onSetUpConnection = {},
+            connection = ConnectionBannerState(state = DaemonBridge.State.CONNECTED),
             pairingLost = pairingLost,
             motionStalled = motionStalled,
             stockState = StockHiLightState(favoriteCallsActive = false),
@@ -1346,39 +1226,6 @@ fun HomeScreenPreviewContent(
                 cameraLight = cameraLight
             ),
             pause = pause,
-            onToggleCallLights = {},
-            onToggleFavouriteCalls = {},
-            onEditFavouriteCalls = {},
-            onToggleOtherContacts = {},
-            onEditOtherContacts = {},
-            onToggleUnknownNumbers = {},
-            onEditUnknownNumbers = {},
-            onToggleMissedCalls = {},
-            onEditMissedCalls = {},
-            onToggleInCall = {},
-            onEditInCall = {},
-            onToggleCallContactRule = { _, _ -> },
-            onEditCallContactRule = {},
-            onDeleteCallContactRule = {},
-            onChangeCallRuleSort = {},
-            onAddCallContact = {},
-            onToggleNotifs = {},
-            onChangeDuration = {},
-            onToggleFavouriteNotif = {},
-            onEditFavouriteNotif = {},
-            onToggleDefaultNotif = {},
-            onEditDefaultNotif = {},
-            onToggleMessageRule = { _, _ -> },
-            onEditMessageRule = {},
-            onDeleteMessageRule = {},
-            onChangeMessageRuleSort = {},
-            onAddMessageContact = {},
-            onToggleAppRule = { _, _ -> },
-            onEditAppRule = {},
-            onDeleteAppRule = {},
-            onChangeAppRuleSort = {},
-            onAddApp = {},
-            onBatteryChange = {},
             renderer = PatternRenderer(),
             initialPage = initialPage
         )
