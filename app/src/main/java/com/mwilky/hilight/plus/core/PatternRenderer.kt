@@ -32,6 +32,7 @@ class PatternRenderer {
         val clampedBrightness = brightness.coerceIn(0f, 1f)
         val baseColor = (colorLong.toInt() or 0xFF000000.toInt())
         val speed = maxOf(200L, speedMs)
+        val elapsed = elapsedTimeMs.coerceAtLeast(0L)
 
         val frame = IntArray(count)
 
@@ -46,7 +47,7 @@ class PatternRenderer {
             }
 
             "breathe" -> {
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = (1.0 - cos(phase * 2.0 * PI)) / 2.0
                 val intensity = (0.05 + 0.95 * k) * clampedBrightness
                 val c = scaleColor(baseColor, intensity)
@@ -54,7 +55,7 @@ class PatternRenderer {
             }
 
             "pulse" -> {
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = if (phase < 0.30) {
                     val t = phase / 0.30
                     t * t
@@ -69,7 +70,7 @@ class PatternRenderer {
             }
 
             "wave" -> {
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 for (i in 0 until count) {
                     val angle = 2.0 * PI * (phase - i.toDouble() / count)
                     val k = (1.0 + sin(angle)) / 2.0
@@ -79,7 +80,7 @@ class PatternRenderer {
             }
 
             "comet" -> {
-                val headPos = ((elapsedTimeMs % speed) / speed.toDouble()) * count
+                val headPos = ((elapsed % speed) / speed.toDouble()) * count
                 for (i in 0 until count) {
                     val k = cometLevel(headPos - i, count, COMET_TAIL)
                     frame[i] = if (k > 0.01) scaleColor(baseColor, k * clampedBrightness) else 0x00000000
@@ -88,7 +89,7 @@ class PatternRenderer {
 
             "orbit" -> {
                 // Dual counter-rotating colliding comets
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val head1 = phase * count
                 val head2 = (1.0 - phase) * count
 
@@ -103,7 +104,7 @@ class PatternRenderer {
 
             "beacon" -> {
                 // High-visibility alternating quadrant strobe
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val kTop = when {
                     phase < 0.15 -> 1.0
                     phase < 0.25 -> 0.0
@@ -126,7 +127,7 @@ class PatternRenderer {
 
             "ripple" -> {
                 // Top-to-bottom split cascade with expansion bounce
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 for (i in 0 until count) {
                     // Distance from top LED 0: 0, 1, 2, 3, 4, 3, 2, 1
                     val distFromTop = when (i) {
@@ -157,7 +158,7 @@ class PatternRenderer {
                 // keyframes (dark, peak, dark) and the hardware allows nine per LED.
                 // Glints are spaced evenly round the whole loop and the last ones run on past the
                 // end into the start, so as many are showing at the loop point as anywhere else.
-                val t = elapsedTimeMs % speed
+                val t = elapsed % speed
                 val spacing = speed / SPARKLE_ORDER.size.toDouble()
                 // Glints keep the same share of the loop at any speed.
                 val glint = SPARKLE_GLINT_MS * paceScale(PatternMode.SPARKLE, speed)
@@ -177,7 +178,7 @@ class PatternRenderer {
             }
 
             "rainbow" -> {
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 for (i in 0 until count) {
                     val hue = ((phase + (i.toDouble() / count)) * 360.0) % 360.0
                     frame[i] = scaleColor(hsvToRgb(hue, 1f, 1f), clampedBrightness.toDouble())
@@ -187,7 +188,7 @@ class PatternRenderer {
             "gemini_listening", "gemini_thinking" -> {
                 // Stock Gemini comet: each LED fades through its own evenly spaced colour steps.
                 val steps = if (pattern.lowercase() == "gemini_listening") GEMINI_LISTENING_STEPS else GEMINI_THINKING_STEPS
-                val phase = (elapsedTimeMs % speed) / speed.toDouble() * (steps[0].size - 1)
+                val phase = (elapsed % speed) / speed.toDouble() * (steps[0].size - 1)
                 val index = phase.toInt()
                 for (i in 0 until count) {
                     val led = steps[i % steps.size]
@@ -198,7 +199,7 @@ class PatternRenderer {
 
             "gemini_replying" -> {
                 // The stock key times are for its own pace; stretch them to the loop's.
-                val t = (elapsedTimeMs % speed) / paceScale(PatternMode.GEMINI_REPLYING, speed)
+                val t = (elapsed % speed) / paceScale(PatternMode.GEMINI_REPLYING, speed)
                 for (i in 0 until count) {
                     val (times, color) = GEMINI_REPLYING_KEYS[i % GEMINI_REPLYING_KEYS.size]
                     // Every LED fades to black at the same moment; the shorter ones come back
@@ -231,7 +232,7 @@ class PatternRenderer {
 
             "dnd_sleep" -> {
                 // A sleeping light: a long, slow breath that spends most of its time near dark.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = (1.0 - cos(phase * 2.0 * PI)) / 2.0
                 val intensity = (SLEEP_FLOOR + (1.0 - SLEEP_FLOOR) * k * k) * clampedBrightness
                 frame.fill(scaleColor(baseColor, intensity))
@@ -240,7 +241,7 @@ class PatternRenderer {
             "dnd_snooze" -> {
                 // Three soft blinks, each fainter than the last, like a "z z z", then a long rest.
                 // Straight ramps, so each blink is exactly three keyframes on the hardware.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val blink = (phase / SNOOZE_BLINK).toInt()
                 val k = if (blink < SNOOZE_PEAKS.size) {
                     val t = phase / SNOOZE_BLINK - blink
@@ -251,7 +252,7 @@ class PatternRenderer {
 
             "dnd_glance" -> {
                 // Dark, with the Do Not Disturb sign's two LEDs glowing once a loop.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = when {
                     phase < GLANCE_RISE -> (1.0 - cos(phase / GLANCE_RISE * PI)) / 2.0
                     phase < GLANCE_END -> (1.0 + cos((phase - GLANCE_RISE) / (GLANCE_END - GLANCE_RISE) * PI)) / 2.0
@@ -265,7 +266,7 @@ class PatternRenderer {
 
             "dnd_drift" -> {
                 // One light creeping round the ring, handing over to the next LED as it goes.
-                val position = ((elapsedTimeMs % speed) / speed.toDouble()) * count
+                val position = ((elapsed % speed) / speed.toDouble()) * count
                 for (i in 0 until count) {
                     var diff = abs(position - i)
                     if (diff > count / 2.0) diff = count - diff
@@ -281,13 +282,13 @@ class PatternRenderer {
 
             "camera_blink" -> {
                 // On for the first half of each loop, then out, like a camcorder's record light.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 if (phase < 0.5) frame[cameraLed(count)] = scaleColor(baseColor, clampedBrightness.toDouble())
             }
 
             "camera_glow" -> {
                 // A slow swell that never quite goes out, so the light still reads as on.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = (1.0 - cos(phase * 2.0 * PI)) / 2.0
                 frame[cameraLed(count)] = scaleColor(baseColor, (CAMERA_FLOOR + (1.0 - CAMERA_FLOOR) * k) * clampedBrightness)
             }
@@ -295,7 +296,7 @@ class PatternRenderer {
             "camera_heartbeat" -> {
                 // Two beats, the second softer, then a rest at the floor. Straight ramps keep it
                 // to a handful of keyframes on the hardware.
-                val phase = (elapsedTimeMs % speed) / speed.toDouble()
+                val phase = (elapsed % speed) / speed.toDouble()
                 val k = HEARTBEAT_KEYS.indexOfFirst { phase < it.first }.let { next ->
                     if (next <= 0) CAMERA_FLOOR
                     else {
@@ -310,7 +311,7 @@ class PatternRenderer {
             DND_FLASH_ON, DND_FLASH_OFF -> {
                 // Do Not Disturb turning on fills the ring clockwise from the top, then fades;
                 // turning off lights the whole ring, then empties it the other way. Played once.
-                val t = elapsedTimeMs.coerceIn(0L, speed) / speed.toDouble()
+                val t = elapsed.coerceIn(0L, speed) / speed.toDouble()
                 val turningOn = pattern.lowercase() == DND_FLASH_ON
                 val step = FLASH_SWEEP / count
                 for (i in 0 until count) {

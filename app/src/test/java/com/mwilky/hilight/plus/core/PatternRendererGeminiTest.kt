@@ -71,4 +71,15 @@ class PatternRendererGeminiTest {
             }
         }
     }
+
+    @Test
+    fun negativeElapsedTimeClampsToZeroAcrossAllPatterns() {
+        for (pattern in PatternMode.entries) {
+            assertArrayEquals(
+                pattern.id,
+                frame(pattern, 0L),
+                frame(pattern, -500L)
+            )
+        }
+    }
 }
