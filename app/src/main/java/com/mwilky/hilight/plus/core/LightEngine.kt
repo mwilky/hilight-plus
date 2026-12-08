@@ -886,6 +886,8 @@ class LightEngine {
             val total = totalMs.coerceAtMost(MAX_COUNTDOWN_MS)
             val remaining = remainingMs.coerceAtMost(total)
             fill = null
+            countdownEffectEndsAtMs = null
+            countdownParts = 0
             if (remaining <= 0L) {
                 countdown = null
             } else {
@@ -917,6 +919,8 @@ class LightEngine {
         synchronized(lock) {
             val previous = fill
             countdown = null
+            countdownEffectEndsAtMs = null
+            countdownParts = 0
             fill = Fill(
                 key, fraction.coerceIn(0f, 1f), color, clampBrightness(brightness), requiresFaceDown, dndMode,
                 quietHoursMode, quietStartOverride, quietEndOverride, SystemClock.elapsedRealtime()
@@ -938,6 +942,8 @@ class LightEngine {
         synchronized(lock) {
             if (countdown == null && fill == null) return
             countdown = null
+            countdownEffectEndsAtMs = null
+            countdownParts = 0
             fill = null
             DebugLog.i(TAG, "clearCountdown")
             wake()
@@ -966,7 +972,7 @@ class LightEngine {
                 }
                 DebugLog.i(TAG, "removeAlert [key=$key] (remaining queue=${activeAlerts.size})")
                 wake()
-                if (incomingCallAlert == null && inCallAlert == null && activeAlerts.isEmpty() && directAlert == null && !idleLayerActiveNow()) {
+                if (!hasOtherActiveLayer() && activeAlerts.isEmpty() && directAlert == null) {
                     lights.blank()
                 }
             }
@@ -986,7 +992,7 @@ class LightEngine {
             activeAlerts.clear()
             currentAlertIndex = 0
             splitIntro = null
-            if (incomingCallAlert == null && inCallAlert == null && !idleLayerActiveNow()) {
+            if (!hasOtherActiveLayer()) {
                 lights.blank()
             }
         }
@@ -999,6 +1005,8 @@ class LightEngine {
             incomingCallAlert = null
             inCallAlert = null
             inCallUpdatedAtMs = 0L
+            recordingLight = null
+            recordingUpdatedAtMs = 0L
             directAlert = null
             directAlertSinceMs = null
             directAlertTimer.clear()
@@ -1008,6 +1016,8 @@ class LightEngine {
             testAlert = null
             geminiState = null
             countdown = null
+            countdownEffectEndsAtMs = null
+            countdownParts = 0
             fill = null
             // Also drop the battery reading, so the layer can't simply light back up on the next
             // tick and undo the blank. It resumes when the app pushes a fresh reading.
@@ -1252,6 +1262,8 @@ class LightEngine {
 
             if (countdown?.let { now >= it.endsAtMs } == true) {
                 countdown = null
+                countdownEffectEndsAtMs = null
+                countdownParts = 0
                 DebugLog.i(TAG, "Countdown finished")
             }
             if (fill?.let { now - it.updatedAtMs >= FILL_STALE_MS } == true) {
@@ -1422,20 +1434,21 @@ class LightEngine {
                                     }
 
                                     val activeAlertToRender = activeAlerts[currentAlertIndex.coerceIn(0, activeAlerts.size - 1)]
+                                    val turnDuration = activeAlertToRender.speedMs.coerceAtLeast(300L)
                                     currentPattern = activeAlertToRender.pattern
                                     currentColor = activeAlertToRender.color
                                     currentBrightness = activeAlertToRender.brightness
                                     currentSpeed = activeAlertToRender.speedMs
 
-                                    // Clamp elapsed time strictly within [0, singleCycleDuration]
-                                    elapsedMs = (now - cycleStartTimeMs).coerceIn(0L, singleCycleDuration)
+                                    // Clamp elapsed time strictly within [0, turnDuration]
+                                    elapsedMs = (now - cycleStartTimeMs).coerceIn(0L, turnDuration)
 
                                     // A lone alert simply loops. With several, each turn is its own effect, sent
                                     // when the turn starts: one effect holding every turn wouldn't fit the hardware.
                                     effectKey = if (turns.size <= 1) {
                                         listOf("queue", activeAlertToRender)
                                     } else {
-                                        nextTurnAtMs = cycleStartTimeMs + singleCycleDuration
+                                        nextTurnAtMs = cycleStartTimeMs + turnDuration
                                         listOf("turn", currentAlertIndex, cycleStartTimeMs, activeAlertToRender)
                                     }
                                 }
@@ -1804,6 +1817,19 @@ class LightEngine {
         )
     }
 
+    private fun callBlocksNotifications(nowMinutes: Int): Boolean {
+        val call = incomingCallAlert ?: return false
+        if (channelOrder.indexOf(LightChannel.CALLS) >= channelOrder.indexOf(LightChannel.NOTIFICATIONS)) return false
+        return !paused(PauseFeature.CALLS) && alertVisible(
+            call.requiresFaceDown,
+            call.dndMode,
+            call.quietHoursMode,
+            call.quietStartOverride,
+            call.quietEndOverride,
+            nowMinutes
+        )
+    }
+
     private fun notificationVisible(
         requiresFaceDown: Boolean,
         dndMode: DndMode,
@@ -1812,7 +1838,7 @@ class LightEngine {
         quietEndOverride: Int?,
         nowMinutes: Int = currentMinutesOfWeek()
     ): Boolean = !paused(PauseFeature.NOTIFICATIONS) && AlertRenderPolicy.canShowNotification(
-        callActive = incomingCallAlert != null,
+        callActive = callBlocksNotifications(nowMinutes),
         requiresFaceDown = requiresFaceDown,
         deviceFaceDown = deviceFaceDown,
         dndMode = dndMode,
@@ -1886,6 +1912,11 @@ class LightEngine {
         return batteryVisible(config, currentMinutesOfWeek()) &&
             batteryLayerWantsToRender(config, SystemClock.elapsedRealtime())
     }
+
+    /** Whether any non-notification layer has something to show, so blanking alerts won't disturb it. */
+    private fun hasOtherActiveLayer(): Boolean =
+        incomingCallAlert != null || inCallAlert != null || recordingLight != null ||
+            testAlert != null || geminiState != null || idleLayerActiveNow()
 
     /** Whether a layer that fills the idle slot (battery or DND) has something to show, so the ring shouldn't be blanked. */
     private fun idleLayerActiveNow(): Boolean =
