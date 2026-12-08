@@ -100,66 +100,63 @@ fun ExpressiveStatusCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                CookieIconBadge(
+                    containerColor = accentColor.copy(alpha = 0.18f),
+                    size = 46.dp
                 ) {
-                    CookieIconBadge(
-                        containerColor = accentColor.copy(alpha = 0.18f),
-                        size = 46.dp
-                    ) {
-                        // A new icon (a tick, once a check passes) pops in with a little overshoot.
-                        AnimatedContent(
-                            targetState = icon,
-                            transitionSpec = {
-                                (scaleIn(iconSpatial, initialScale = 0.3f) + fadeIn(iconEffects))
-                                    .togetherWith(scaleOut(iconSpatial, targetScale = 0.3f) + fadeOut(iconEffects))
-                            },
-                            label = "statusIcon"
-                        ) { shown ->
-                            Icon(
-                                shown,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor
+                    // A new icon (a tick, once a check passes) pops in with a little overshoot.
+                    AnimatedContent(
+                        targetState = icon,
+                        transitionSpec = {
+                            (scaleIn(iconSpatial, initialScale = 0.3f) + fadeIn(iconEffects))
+                                .togetherWith(scaleOut(iconSpatial, targetScale = 0.3f) + fadeOut(iconEffects))
+                        },
+                        label = "statusIcon"
+                    ) { shown ->
+                        Icon(
+                            shown,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(24.dp)
                         )
+                    }
+                }
 
-                        Surface(
-                            shape = CircleShape,
-                            color = accentColor.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = accentColor.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor)
-                                )
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = accentColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accentColor,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

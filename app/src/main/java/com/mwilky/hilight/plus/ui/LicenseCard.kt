@@ -2,7 +2,6 @@
 
 package com.mwilky.hilight.plus.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -51,7 +50,7 @@ fun LicenseCard(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val green = if (isSystemInDarkTheme()) DarkGreen else LightGreen
+    val green = if (LocalDarkTheme.current) DarkGreen else LightGreen
     val daysLeft = status.trialDaysLeft
     val price = status.priceText
 

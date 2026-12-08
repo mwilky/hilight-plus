@@ -135,7 +135,7 @@ fun AdbTimeoutCard(timeoutDisabled: Boolean, onOpenSettings: () -> Unit, modifie
         icon = Icons.Rounded.Timer,
         statusText = stringResource(R.string.adb_timeout_status),
         accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
         bottomAction = {
@@ -323,7 +323,7 @@ fun ConnectionStatusCard(
         containerColor = if (isConnected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
         contentColor = if (isConnected) {
             MaterialTheme.colorScheme.onPrimaryContainer

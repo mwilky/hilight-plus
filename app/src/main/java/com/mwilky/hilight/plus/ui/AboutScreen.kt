@@ -275,15 +275,18 @@ fun AboutContent(
             title = { Text(stringResource(R.string.about_backup_restore_confirm_title)) },
             text = { Text(stringResource(R.string.about_backup_restore_confirm_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmRestore = false
-                    onRestore()
-                }) {
+                TextButton(
+                    onClick = {
+                        confirmRestore = false
+                        onRestore()
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.about_backup_restore_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRestore = false }) {
+                TextButton(onClick = { confirmRestore = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.dialog_btn_cancel))
                 }
             }
@@ -344,9 +347,7 @@ fun AboutContent(
                 }
 
                 ListItem(
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.extraLarge)
-                        .clickable(onClick = onRate),
+                    onClick = onRate,
                     leadingContent = {
                         CookieIconBadge(
                             icon = Icons.Rounded.Star,
@@ -385,9 +386,7 @@ fun AboutContent(
 
                 if (connectionMethod == DaemonBridge.Method.SHIZUKU) {
                     ListItem(
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.extraLarge)
-                            .clickable(onClick = onSetUpConnection),
+                        onClick = onSetUpConnection,
                         leadingContent = {
                             CookieIconBadge(
                                 icon = Icons.Rounded.Link,
@@ -486,7 +485,11 @@ private fun DebugLogCard(
         }
     }
     LaunchedEffect(lines.lastOrNull()?.id) {
-        if (followTail && lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex)
+        if (lines.isEmpty()) {
+            followTail = true
+        } else if (followTail) {
+            listState.scrollToItem(lines.lastIndex)
+        }
     }
 
     // Same card as the status cards above it: icon, title and pill, description, then the log.

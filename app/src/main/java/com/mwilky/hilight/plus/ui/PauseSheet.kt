@@ -209,16 +209,23 @@ private fun PauseFeatureCard(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pauseFeatureCorner"
     )
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
     val container by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        animationSpec = colorSpec,
         label = "pauseFeatureContainer"
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = colorSpec,
+        label = "pauseFeatureContent"
     )
     Surface(
         selected = selected,
         onClick = onClick,
         shape = RoundedCornerShape(corner),
         color = container,
+        contentColor = content,
         modifier = modifier.semantics { role = Role.Checkbox }
     ) {
         Column(

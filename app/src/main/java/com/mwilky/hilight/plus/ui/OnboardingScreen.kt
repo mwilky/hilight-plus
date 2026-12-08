@@ -215,15 +215,18 @@ fun OnboardingScreen(
             title = { Text(stringResource(R.string.onboarding_connect_skip_title)) },
             text = { Text(stringResource(R.string.onboarding_connect_skip_desc)) },
             confirmButton = {
-                TextButton(onClick = {
-                    showConnectSkipDialog = false
-                    advance()
-                }) {
+                TextButton(
+                    onClick = {
+                        showConnectSkipDialog = false
+                        advance()
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.onboarding_connect_skip_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConnectSkipDialog = false }) {
+                TextButton(onClick = { showConnectSkipDialog = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.onboarding_connect_skip_cancel))
                 }
             }

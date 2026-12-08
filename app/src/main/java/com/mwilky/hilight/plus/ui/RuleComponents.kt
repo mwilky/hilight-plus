@@ -250,12 +250,27 @@ fun SectionHero(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val container by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        animationSpec = colorSpec,
         label = "heroContainer"
     )
-    val content = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val content by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = colorSpec,
+        label = "heroContent"
+    )
+    val badgeContainer by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = colorSpec,
+        label = "heroBadgeContainer"
+    )
+    val badgeContent by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = colorSpec,
+        label = "heroBadgeContent"
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = HiLightTheme.CardShape,
@@ -269,8 +284,8 @@ fun SectionHero(
         ) {
             CookieIconBadge(
                 icon = Icons.Rounded.Lightbulb,
-                containerColor = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                containerColor = badgeContainer,
+                contentColor = badgeContent
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.headlineSmall)
@@ -1323,12 +1338,16 @@ private fun ColorPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(picked) }, enabled = hexText.length == 6) {
+            TextButton(
+                onClick = { onConfirm(picked) },
+                enabled = hexText.length == 6,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.dialog_btn_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.dialog_btn_cancel))
             }
         }

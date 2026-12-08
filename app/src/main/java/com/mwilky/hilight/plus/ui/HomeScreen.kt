@@ -726,11 +726,11 @@ fun HomeContent(
                 if (pairingLost) {
                     PairingLostCard(
                         onPairAgain = connection.onSetUp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
                 }
                 if (motionStalled) {
-                    MotionStalledCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    MotionStalledCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
                 if (pause != null) {
                     PauseCard(
@@ -738,14 +738,14 @@ fun HomeContent(
                         enabledFeatures = state.enabledPauseFeatures(),
                         onResume = onResumePause,
                         onChange = onChangePause,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
                 }
                 if (licenseStatus != null && !licenseStatus.purchased) {
                     LicenseCard(
                         status = licenseStatus,
                         onBuy = onBuy,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
                 }
                 HorizontalPager(
@@ -1020,7 +1020,7 @@ fun AppPickerDialog(
                                             contentDescription = app.appName,
                                             modifier = Modifier
                                                 .size(36.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                         )
                                     } else {
                                         Icon(
@@ -1033,7 +1033,7 @@ fun AppPickerDialog(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .clickable { onAppSelected(app.packageName, app.appName) }
                             ) {
                                 Text(app.appName, fontWeight = FontWeight.SemiBold)
@@ -1045,7 +1045,7 @@ fun AppPickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.dialog_btn_cancel))
             }
         }
