@@ -165,8 +165,8 @@ data class RuleEditorResult(
     val autoColor: Boolean,
     val dndMode: DndMode,
     val quietHoursMode: QuietHoursMode,
-    val quietHoursStartMinutes: Int,
-    val quietHoursEndMinutes: Int,
+    val quietHoursStartMinutes: Int?,
+    val quietHoursEndMinutes: Int?,
     val brightness: Float,
     val speed: Float,
     val textMatch: TextMatch? = null,
@@ -228,8 +228,10 @@ fun CustomRuleDialog(
     initialFaceDown: FaceDownMode = FaceDownMode.INHERIT,
     initialDnd: DndMode = DndMode.INHERIT,
     initialQuietHours: QuietHoursMode = QuietHoursMode.INHERIT,
-    initialQuietStart: Int = 22 * 60,
-    initialQuietEnd: Int = 7 * 60,
+    initialQuietStart: Int? = null,
+    initialQuietEnd: Int? = null,
+    defaultQuietStart: Int = 22 * 60,
+    defaultQuietEnd: Int = 7 * 60,
     showAutoColorToggle: Boolean = false,
     initialAutoColor: Boolean = true,
     autoExtractedColor: Long? = null,
@@ -269,6 +271,8 @@ fun CustomRuleDialog(
             initialQuietHours = initialQuietHours,
             initialQuietStart = initialQuietStart,
             initialQuietEnd = initialQuietEnd,
+            defaultQuietStart = defaultQuietStart,
+            defaultQuietEnd = defaultQuietEnd,
             showAutoColorToggle = showAutoColorToggle,
             initialAutoColor = initialAutoColor,
             autoExtractedColor = autoExtractedColor,
@@ -297,8 +301,10 @@ private fun RuleEditorContent(
     initialFaceDown: FaceDownMode,
     initialDnd: DndMode,
     initialQuietHours: QuietHoursMode,
-    initialQuietStart: Int,
-    initialQuietEnd: Int,
+    initialQuietStart: Int?,
+    initialQuietEnd: Int?,
+    defaultQuietStart: Int,
+    defaultQuietEnd: Int,
     showAutoColorToggle: Boolean,
     initialAutoColor: Boolean,
     autoExtractedColor: Long?,
@@ -337,8 +343,10 @@ private fun RuleEditorContent(
     var selectedFaceDown by rememberSaveable(initialFaceDown) { mutableStateOf(initialFaceDown) }
     var selectedDnd by rememberSaveable(initialDnd) { mutableStateOf(initialDnd) }
     var selectedQuietHours by rememberSaveable(initialQuietHours) { mutableStateOf(initialQuietHours) }
-    var quietStartMinutes by rememberSaveable(initialQuietStart) { mutableIntStateOf(initialQuietStart) }
-    var quietEndMinutes by rememberSaveable(initialQuietEnd) { mutableIntStateOf(initialQuietEnd) }
+    var quietStartMinutes by rememberSaveable(initialQuietStart) { mutableStateOf(initialQuietStart) }
+    var quietEndMinutes by rememberSaveable(initialQuietEnd) { mutableStateOf(initialQuietEnd) }
+    val shownQuietStart = quietStartMinutes ?: defaultQuietStart
+    val shownQuietEnd = quietEndMinutes ?: defaultQuietEnd
     var editingQuietStart by rememberSaveable { mutableStateOf(false) }
     var editingQuietEnd by rememberSaveable { mutableStateOf(false) }
 
@@ -687,7 +695,11 @@ private fun RuleEditorContent(
                         ) {
                             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text("${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, quietStartMinutes)}")
+                            Text(
+                                "${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, shownQuietStart)}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         OutlinedButton(
                             onClick = { editingQuietEnd = true },
@@ -696,7 +708,11 @@ private fun RuleEditorContent(
                         ) {
                             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text("${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, quietEndMinutes)}")
+                            Text(
+                                "${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, shownQuietEnd)}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -707,10 +723,11 @@ private fun RuleEditorContent(
     if (editingQuietStart) {
         QuietHoursTimePickerDialog(
             title = stringResource(R.string.conditions_quiet_hours_start),
-            initialMinutes = quietStartMinutes,
+            initialMinutes = shownQuietStart,
             onDismiss = { editingQuietStart = false },
             onConfirm = { minutes ->
                 quietStartMinutes = minutes
+                if (quietEndMinutes == null) quietEndMinutes = defaultQuietEnd
                 editingQuietStart = false
             }
         )
@@ -718,10 +735,11 @@ private fun RuleEditorContent(
     if (editingQuietEnd) {
         QuietHoursTimePickerDialog(
             title = stringResource(R.string.conditions_quiet_hours_end),
-            initialMinutes = quietEndMinutes,
+            initialMinutes = shownQuietEnd,
             onDismiss = { editingQuietEnd = false },
             onConfirm = { minutes ->
                 quietEndMinutes = minutes
+                if (quietStartMinutes == null) quietStartMinutes = defaultQuietStart
                 editingQuietEnd = false
             }
         )
@@ -1260,6 +1278,8 @@ private fun RuleEditorPreview() {
             initialQuietHours = QuietHoursMode.SKIP,
             initialQuietStart = 22 * 60,
             initialQuietEnd = 7 * 60,
+            defaultQuietStart = 22 * 60,
+            defaultQuietEnd = 7 * 60,
             showAutoColorToggle = true,
             initialAutoColor = false,
             autoExtractedColor = 0xFF25D366,
@@ -1291,8 +1311,10 @@ private fun TextRuleEditorPreview() {
             initialFaceDown = FaceDownMode.INHERIT,
             initialDnd = DndMode.INHERIT,
             initialQuietHours = QuietHoursMode.INHERIT,
-            initialQuietStart = 22 * 60,
-            initialQuietEnd = 7 * 60,
+            initialQuietStart = null,
+            initialQuietEnd = null,
+            defaultQuietStart = 22 * 60,
+            defaultQuietEnd = 7 * 60,
             showAutoColorToggle = false,
             initialAutoColor = false,
             autoExtractedColor = null,

@@ -98,8 +98,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -122,8 +122,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -146,8 +146,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -170,8 +170,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -194,8 +194,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -218,8 +218,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {
@@ -243,8 +243,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         autoColor: Boolean,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) = launch {

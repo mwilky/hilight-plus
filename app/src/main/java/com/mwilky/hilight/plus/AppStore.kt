@@ -595,14 +595,18 @@ class AppStore private constructor(private val appContext: Context) {
         appContext.dataStore.edit { it[KEY_FAV_NOTIF_ENABLED] = enabled }
     }
 
+    private fun MutablePreferences.putOrRemove(key: Preferences.Key<Int>, value: Int?) {
+        if (value != null) this[key] = value else remove(key)
+    }
+
     suspend fun setOtherContactsStyle(
         pattern: PatternMode,
         color: Long,
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -612,8 +616,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_OTHER_CONTACTS_FACE_DOWN] = faceDown.name
             prefs[KEY_OTHER_CONTACTS_DND] = dndMode.name
             prefs[KEY_OTHER_CONTACTS_QUIET] = quietHoursMode.name
-            prefs[KEY_OTHER_CONTACTS_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_OTHER_CONTACTS_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_OTHER_CONTACTS_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_OTHER_CONTACTS_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_OTHER_CONTACTS_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_OTHER_CONTACTS_SPEED] = clampSpeed(speed)
         }
@@ -625,8 +629,8 @@ class AppStore private constructor(private val appContext: Context) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -636,8 +640,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_FAV_CALLS_FACE_DOWN] = faceDown.name
             prefs[KEY_FAV_CALLS_DND] = dndMode.name
             prefs[KEY_FAV_CALLS_QUIET] = quietHoursMode.name
-            prefs[KEY_FAV_CALLS_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_FAV_CALLS_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_FAV_CALLS_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_FAV_CALLS_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_FAV_CALLS_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_FAV_CALLS_SPEED] = clampSpeed(speed)
         }
@@ -649,8 +653,8 @@ class AppStore private constructor(private val appContext: Context) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -660,8 +664,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_UNKNOWN_NUMBERS_FACE_DOWN] = faceDown.name
             prefs[KEY_UNKNOWN_NUMBERS_DND] = dndMode.name
             prefs[KEY_UNKNOWN_NUMBERS_QUIET] = quietHoursMode.name
-            prefs[KEY_UNKNOWN_NUMBERS_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_UNKNOWN_NUMBERS_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_UNKNOWN_NUMBERS_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_UNKNOWN_NUMBERS_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_UNKNOWN_NUMBERS_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_UNKNOWN_NUMBERS_SPEED] = clampSpeed(speed)
         }
@@ -673,8 +677,8 @@ class AppStore private constructor(private val appContext: Context) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -684,8 +688,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_MISSED_CALLS_FACE_DOWN] = faceDown.name
             prefs[KEY_MISSED_CALLS_DND] = dndMode.name
             prefs[KEY_MISSED_CALLS_QUIET] = quietHoursMode.name
-            prefs[KEY_MISSED_CALLS_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_MISSED_CALLS_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_MISSED_CALLS_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_MISSED_CALLS_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_MISSED_CALLS_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_MISSED_CALLS_SPEED] = clampSpeed(speed)
         }
@@ -697,8 +701,8 @@ class AppStore private constructor(private val appContext: Context) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -708,8 +712,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_IN_CALL_FACE_DOWN] = faceDown.name
             prefs[KEY_IN_CALL_DND] = dndMode.name
             prefs[KEY_IN_CALL_QUIET] = quietHoursMode.name
-            prefs[KEY_IN_CALL_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_IN_CALL_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_IN_CALL_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_IN_CALL_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_IN_CALL_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_IN_CALL_SPEED] = clampSpeed(speed)
         }
@@ -722,8 +726,8 @@ class AppStore private constructor(private val appContext: Context) {
         autoColor: Boolean,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -734,8 +738,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_DEFAULT_NOTIF_AUTO_COLOR] = autoColor
             prefs[KEY_DEFAULT_NOTIF_DND] = dndMode.name
             prefs[KEY_DEFAULT_NOTIF_QUIET] = quietHoursMode.name
-            prefs[KEY_DEFAULT_NOTIF_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_DEFAULT_NOTIF_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_DEFAULT_NOTIF_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_DEFAULT_NOTIF_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_DEFAULT_NOTIF_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_DEFAULT_NOTIF_SPEED] = clampSpeed(speed)
         }
@@ -747,8 +751,8 @@ class AppStore private constructor(private val appContext: Context) {
         faceDown: FaceDownMode,
         dndMode: DndMode,
         quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int,
-        quietHoursEndMinutes: Int,
+        quietHoursStartMinutes: Int?,
+        quietHoursEndMinutes: Int?,
         brightness: Float,
         speed: Float
     ) {
@@ -758,8 +762,8 @@ class AppStore private constructor(private val appContext: Context) {
             prefs[KEY_FAV_NOTIF_FACE_DOWN] = faceDown.name
             prefs[KEY_FAV_NOTIF_DND] = dndMode.name
             prefs[KEY_FAV_NOTIF_QUIET] = quietHoursMode.name
-            prefs[KEY_FAV_NOTIF_QUIET_START] = quietHoursStartMinutes
-            prefs[KEY_FAV_NOTIF_QUIET_END] = quietHoursEndMinutes
+            prefs.putOrRemove(KEY_FAV_NOTIF_QUIET_START, quietHoursStartMinutes)
+            prefs.putOrRemove(KEY_FAV_NOTIF_QUIET_END, quietHoursEndMinutes)
             prefs[KEY_FAV_NOTIF_BRIGHTNESS] = clampBrightness(brightness)
             prefs[KEY_FAV_NOTIF_SPEED] = clampSpeed(speed)
         }
