@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -75,7 +76,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
-import java.util.Locale
 
 /**
  * Conditions Screen:
@@ -84,6 +84,7 @@ import java.util.Locale
 @Composable
 fun ConditionsScreen(viewModel: HomeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val locale = LocalLocale.current.platformLocale
 
     ConditionsContent(
         isOnlyWhenFaceDown = state.isOnlyWhenFaceDown,
@@ -100,7 +101,7 @@ fun ConditionsScreen(viewModel: HomeViewModel = viewModel()) {
         quietHoursEndMinutes = state.quietHoursEndMinutes,
         onChangeQuietHoursWindow = viewModel::setQuietHoursWindow,
         quietHoursSchedule = state.quietHoursSchedule,
-        weekendDays = remember { localeWeekendDays() },
+        weekendDays = remember(locale) { localeWeekendDays(locale) },
         onChangeQuietHoursRepeat = viewModel::setQuietHoursRepeat,
         onChangeQuietHoursWeekend = viewModel::setQuietHoursWeekend,
         onChangeQuietHoursDay = viewModel::setQuietHoursDay,
@@ -176,7 +177,7 @@ fun ConditionsContent(
     var editing by rememberSaveable(stateSaver = QuietTimeEditSaver) { mutableStateOf<QuietTimeEdit?>(null) }
     val mainWindow = QuietWindow(quietHoursStartMinutes, quietHoursEndMinutes)
     val weekendWindow = quietHoursSchedule.weekend ?: mainWindow
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
     fun windowOf(target: QuietTarget) = when (target) {
         QuietTarget.Main -> mainWindow
