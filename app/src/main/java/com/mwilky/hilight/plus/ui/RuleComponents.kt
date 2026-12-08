@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -660,8 +661,13 @@ internal fun BrightnessRangeSlider(
         val steps = brightnessSteps(stepPercent)
         // Held like [rememberHeldSliderState]: drags go up through onRangeChange and come back down.
         val rangeState = remember(steps) { RangeSliderState(dimmest, brightest, steps, MIN_BRIGHTNESS..1f) }
-        rangeState.startValue = dimmest
-        rangeState.endValue = brightest
+        if (dimmest > rangeState.endValue) {
+            rangeState.endValue = brightest
+            rangeState.startValue = dimmest
+        } else {
+            rangeState.startValue = dimmest
+            rangeState.endValue = brightest
+        }
         RangeSlider(
             state = rangeState,
             onValueChange = { range ->
@@ -769,7 +775,9 @@ internal fun ColorSwatchGrid(
     val isCustom = selectedColor !in PALETTE
     val slots = PALETTE.size + 1
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         for (rowStart in 0 until slots step SWATCHES_PER_ROW) {
@@ -884,8 +892,12 @@ private fun ColorPickerDialog(
     val scope = rememberCoroutineScope()
     val copyLabel = stringResource(R.string.dialog_custom_color)
     // A square wheel as wide as the dialog allows, but short enough for landscape and the cover screen.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val wheelSize = (windowHeight * 0.45f).coerceAtMost(280.dp)
+    val containerSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val windowHeight = with(density) { containerSize.height.toDp() }
+    val windowWidth = with(density) { containerSize.width.toDp() }
+    val maxWheelWidth = (windowWidth - 96.dp).coerceAtLeast(160.dp)
+    val wheelSize = minOf(windowHeight * 0.45f, maxWheelWidth, 280.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_custom_color)) },

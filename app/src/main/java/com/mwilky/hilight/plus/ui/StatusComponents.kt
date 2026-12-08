@@ -209,6 +209,17 @@ internal fun PageSheet(modifier: Modifier = Modifier, content: @Composable Colum
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
         color = MaterialTheme.colorScheme.surface
     ) {
-        Column(content = content)
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth(),
+                content = content
+            )
+        }
     }
 }
