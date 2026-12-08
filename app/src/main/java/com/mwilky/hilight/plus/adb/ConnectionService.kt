@@ -37,8 +37,8 @@ class ConnectionService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         DebugLog.w(TAG, "Connection keep-alive timed out")
         synchronized(holds) { holds.clear() }
-        stopNow()
         customForeground = null
+        stopNow()
     }
 
     override fun onDestroy() {

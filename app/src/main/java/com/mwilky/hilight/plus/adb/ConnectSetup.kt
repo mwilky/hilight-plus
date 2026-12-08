@@ -46,6 +46,7 @@ class ConnectSetup private constructor(private val app: Application) {
     val state: StateFlow<SetupState> = _state.asStateFlow()
 
     private var active = false
+    private var startedFromBackground = false
     private var bridgeJob: Job? = null
     // Flags rather than Job checks: launches on Main.immediate re-enter update() before returning.
     private var pairing = false
@@ -82,10 +83,15 @@ class ConnectSetup private constructor(private val app: Application) {
     }
 
     fun start() {
+        startedFromBackground = false
         if (active) {
             update()
             return
         }
+        startSession()
+    }
+
+    private fun startSession() {
         active = true
         DebugLog.i(TAG, "Setup session started")
         // Stay awake while the user is in Settings, or each step only ticks off once they're back.
@@ -112,15 +118,20 @@ class ConnectSetup private constructor(private val app: Application) {
     }
 
     fun stop() {
+        stopWatchers()
+        notifier.cancel()
+    }
+
+    private fun stopWatchers() {
         if (!active) return
         active = false
+        startedFromBackground = false
         DebugLog.i(TAG, "Setup session stopped")
         app.contentResolver.unregisterContentObserver(settingsObserver)
         runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
         bridgeJob?.cancel()
         stopDiscovery()
         ConnectionService.release(ConnectionService.HOLD_SETUP)
-        notifier.cancel()
     }
 
     /** Re-reads everything, e.g. when the app comes back to the foreground. */
@@ -141,7 +152,14 @@ class ConnectSetup private constructor(private val app: Application) {
         if (next.connected && !wasConnected) celebrate()
         wasConnected = next.connected
         // Nothing left to watch for.
-        if (next.connected) ConnectionService.release(ConnectionService.HOLD_SETUP)
+        if (next.connected) {
+            ConnectionService.release(ConnectionService.HOLD_SETUP)
+            if (startedFromBackground) {
+                notifier.show(next)
+                stopWatchers()
+                return
+            }
+        }
 
         when (next.step) {
             SetupStep.WIRELESS_DEBUGGING -> {
@@ -172,7 +190,10 @@ class ConnectSetup private constructor(private val app: Application) {
     /** A code typed into the notification or the app. */
     fun submitCode(input: String) {
         // A reply can arrive in a freshly restarted process; pick the session back up.
-        if (!active) start()
+        if (!active) {
+            startedFromBackground = true
+            startSession()
+        }
         val code = normalisePairingCode(input)
         if (code == null) {
             _state.value = _state.value.copy(pairing = PairingPhase.WRONG_CODE, error = null)
