@@ -6,19 +6,17 @@ import androidx.lifecycle.viewModelScope
 import com.mwilky.hilight.plus.AppNotificationRule
 import com.mwilky.hilight.plus.AppStore
 import com.mwilky.hilight.plus.BatterySettings
+import com.mwilky.hilight.plus.BuiltInStyle
 import com.mwilky.hilight.plus.CameraLightSettings
 import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.DEFAULT_SETTINGS_SNAPSHOT
 import com.mwilky.hilight.plus.DndIndicatorSettings
-import com.mwilky.hilight.plus.DndMode
-import com.mwilky.hilight.plus.FaceDownMode
 import com.mwilky.hilight.plus.MessageContactRule
 import com.mwilky.hilight.plus.MultiAlertMode
 import com.mwilky.hilight.plus.PauseState
 import com.mwilky.hilight.plus.RuleSort
-import com.mwilky.hilight.plus.PatternMode
-import com.mwilky.hilight.plus.QuietHoursMode
+import com.mwilky.hilight.plus.RuleStyle
 import com.mwilky.hilight.plus.QuietHoursRepeat
 import com.mwilky.hilight.plus.QuietWindow
 import com.mwilky.hilight.plus.SeenChannel
@@ -92,174 +90,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setMessageRuleSort(sort: RuleSort) = launch { store.setMessageRuleSort(sort) }
     fun setAppRuleSort(sort: RuleSort) = launch { store.setAppRuleSort(sort) }
 
-    fun setOtherContactsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setOtherContactsStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
+    fun setBuiltInStyle(target: BuiltInStyle, style: RuleStyle) = launch {
+        store.setBuiltInStyle(target, style)
     }
 
-    fun setFavouriteCallsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setFavouriteCallsStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
-    }
-
-    fun setFavouriteNotifStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setFavouriteNotifStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
-    }
-
-    fun setMissedCallsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setMissedCallsStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
-    }
-
-    fun setInCallStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setInCallStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
-    }
-
-    fun setUnknownNumbersStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setUnknownNumbersStyle(
-            pattern,
-            color,
-            faceDown,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
-    }
-
-    fun setDefaultNotifStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        autoColor: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) = launch {
-        store.setDefaultNotifStyle(
-            pattern,
-            color,
-            faceDown,
-            autoColor,
-            dndMode,
-            quietHoursMode,
-            quietHoursStartMinutes,
-            quietHoursEndMinutes,
-            brightness,
-            speed
-        )
+    fun setDefaultNotifStyle(style: RuleStyle, autoColor: Boolean) = launch {
+        store.setDefaultNotifStyle(style, autoColor)
     }
 
     private fun launch(block: suspend () -> Unit) {

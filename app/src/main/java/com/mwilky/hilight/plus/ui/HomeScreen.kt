@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.AppLightFor
 import com.mwilky.hilight.plus.AppNotificationRule
 import com.mwilky.hilight.plus.BatterySettings
+import com.mwilky.hilight.plus.BuiltInStyle
 import com.mwilky.hilight.plus.CameraLightSettings
 import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.GeminiState
@@ -467,17 +468,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringFavouriteCalls = false },
             onSave = { result ->
-                viewModel.setFavouriteCallsStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.FAVOURITE_CALLS, result.toRuleStyle())
                 isConfiguringFavouriteCalls = false
             }
         )
@@ -504,17 +495,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringOtherContacts = false },
             onSave = { result ->
-                viewModel.setOtherContactsStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.OTHER_CONTACTS, result.toRuleStyle())
                 isConfiguringOtherContacts = false
             }
         )
@@ -541,17 +522,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringUnknownNumbers = false },
             onSave = { result ->
-                viewModel.setUnknownNumbersStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.UNKNOWN_NUMBERS, result.toRuleStyle())
                 isConfiguringUnknownNumbers = false
             }
         )
@@ -578,17 +549,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringMissedCalls = false },
             onSave = { result ->
-                viewModel.setMissedCallsStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.MISSED_CALLS, result.toRuleStyle())
                 isConfiguringMissedCalls = false
             }
         )
@@ -615,17 +576,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringInCall = false },
             onSave = { result ->
-                viewModel.setInCallStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.IN_CALL, result.toRuleStyle())
                 isConfiguringInCall = false
             }
         )
@@ -818,17 +769,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringFavouriteNotif = false },
             onSave = { result ->
-                viewModel.setFavouriteNotifStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setBuiltInStyle(BuiltInStyle.FAVOURITE_NOTIF, result.toRuleStyle())
                 isConfiguringFavouriteNotif = false
             }
         )
@@ -858,18 +799,7 @@ fun HomeScreen(
             onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringDefaultNotif = false },
             onSave = { result ->
-                viewModel.setDefaultNotifStyle(
-                    result.pattern,
-                    result.color,
-                    result.faceDown,
-                    result.autoColor,
-                    result.dndMode,
-                    result.quietHoursMode,
-                    result.quietHoursStartMinutes,
-                    result.quietHoursEndMinutes,
-                    result.brightness,
-                    result.speed
-                )
+                viewModel.setDefaultNotifStyle(result.toRuleStyle(), result.autoColor)
                 isConfiguringDefaultNotif = false
             }
         )

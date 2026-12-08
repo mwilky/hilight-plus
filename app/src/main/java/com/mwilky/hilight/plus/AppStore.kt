@@ -17,6 +17,26 @@ import java.time.DayOfWeek
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "hilight_plus_settings")
 
+enum class BuiltInStyle(prefix: String) {
+    OTHER_CONTACTS("other_contacts"),
+    FAVOURITE_CALLS("fav_calls"),
+    UNKNOWN_NUMBERS("unknown_numbers"),
+    MISSED_CALLS("missed_calls"),
+    IN_CALL("in_call"),
+    DEFAULT_NOTIF("default_notif"),
+    FAVOURITE_NOTIF("fav_notif");
+
+    internal val color = longPreferencesKey("${prefix}_color")
+    internal val pattern = stringPreferencesKey("${prefix}_pattern")
+    internal val faceDown = stringPreferencesKey("${prefix}_face_down")
+    internal val dnd = stringPreferencesKey("${prefix}_dnd")
+    internal val quiet = stringPreferencesKey("${prefix}_quiet")
+    internal val quietStart = intPreferencesKey("${prefix}_quiet_start")
+    internal val quietEnd = intPreferencesKey("${prefix}_quiet_end")
+    internal val brightness = floatPreferencesKey("${prefix}_brightness")
+    internal val speed = floatPreferencesKey("${prefix}_speed")
+}
+
 /**
  * DataStore-backed repository managing application settings, light configurations,
  * call contact rules, message contact rules, and per-app notification rules.
@@ -58,67 +78,13 @@ class AppStore private constructor(private val appContext: Context) {
         // every-day (or weekday) window.
         private val KEY_QUIET_HOURS_SCHEDULE_JSON = stringPreferencesKey("quiet_hours_schedule_json")
 
-        // Call Settings: All Other Contacts
+        // Call Settings
         private val KEY_CALL_LIGHTS_ENABLED = booleanPreferencesKey("call_lights_enabled")
         private val KEY_OTHER_CONTACTS_ENABLED = booleanPreferencesKey("other_contacts_enabled")
-        private val KEY_OTHER_CONTACTS_COLOR = longPreferencesKey("other_contacts_color")
-        private val KEY_OTHER_CONTACTS_PATTERN = stringPreferencesKey("other_contacts_pattern")
-        private val KEY_OTHER_CONTACTS_FACE_DOWN = stringPreferencesKey("other_contacts_face_down")
-        private val KEY_OTHER_CONTACTS_DND = stringPreferencesKey("other_contacts_dnd")
-        private val KEY_OTHER_CONTACTS_QUIET = stringPreferencesKey("other_contacts_quiet")
-        private val KEY_OTHER_CONTACTS_QUIET_START = intPreferencesKey("other_contacts_quiet_start")
-        private val KEY_OTHER_CONTACTS_QUIET_END = intPreferencesKey("other_contacts_quiet_end")
-        private val KEY_OTHER_CONTACTS_BRIGHTNESS = floatPreferencesKey("other_contacts_brightness")
-        private val KEY_OTHER_CONTACTS_SPEED = floatPreferencesKey("other_contacts_speed")
-
-        // Call Settings: Favourite (starred) Contacts
         private val KEY_FAV_CALLS_ENABLED = booleanPreferencesKey("fav_calls_enabled")
-        private val KEY_FAV_CALLS_COLOR = longPreferencesKey("fav_calls_color")
-        private val KEY_FAV_CALLS_PATTERN = stringPreferencesKey("fav_calls_pattern")
-        private val KEY_FAV_CALLS_FACE_DOWN = stringPreferencesKey("fav_calls_face_down")
-        private val KEY_FAV_CALLS_DND = stringPreferencesKey("fav_calls_dnd")
-        private val KEY_FAV_CALLS_QUIET = stringPreferencesKey("fav_calls_quiet")
-        private val KEY_FAV_CALLS_QUIET_START = intPreferencesKey("fav_calls_quiet_start")
-        private val KEY_FAV_CALLS_QUIET_END = intPreferencesKey("fav_calls_quiet_end")
-        private val KEY_FAV_CALLS_BRIGHTNESS = floatPreferencesKey("fav_calls_brightness")
-        private val KEY_FAV_CALLS_SPEED = floatPreferencesKey("fav_calls_speed")
-
-        // Call Settings: Unknown / Private Numbers
         private val KEY_UNKNOWN_NUMBERS_ENABLED = booleanPreferencesKey("unknown_numbers_enabled")
-        private val KEY_UNKNOWN_NUMBERS_COLOR = longPreferencesKey("unknown_numbers_color")
-        private val KEY_UNKNOWN_NUMBERS_PATTERN = stringPreferencesKey("unknown_numbers_pattern")
-        private val KEY_UNKNOWN_NUMBERS_FACE_DOWN = stringPreferencesKey("unknown_numbers_face_down")
-        private val KEY_UNKNOWN_NUMBERS_DND = stringPreferencesKey("unknown_numbers_dnd")
-        private val KEY_UNKNOWN_NUMBERS_QUIET = stringPreferencesKey("unknown_numbers_quiet")
-        private val KEY_UNKNOWN_NUMBERS_QUIET_START = intPreferencesKey("unknown_numbers_quiet_start")
-        private val KEY_UNKNOWN_NUMBERS_QUIET_END = intPreferencesKey("unknown_numbers_quiet_end")
-        private val KEY_UNKNOWN_NUMBERS_BRIGHTNESS = floatPreferencesKey("unknown_numbers_brightness")
-        private val KEY_UNKNOWN_NUMBERS_SPEED = floatPreferencesKey("unknown_numbers_speed")
-
-        // Call Settings: Missed Calls
         private val KEY_MISSED_CALLS_ENABLED = booleanPreferencesKey("missed_calls_enabled")
-        private val KEY_MISSED_CALLS_COLOR = longPreferencesKey("missed_calls_color")
-        private val KEY_MISSED_CALLS_PATTERN = stringPreferencesKey("missed_calls_pattern")
-        private val KEY_MISSED_CALLS_FACE_DOWN = stringPreferencesKey("missed_calls_face_down")
-        private val KEY_MISSED_CALLS_DND = stringPreferencesKey("missed_calls_dnd")
-        private val KEY_MISSED_CALLS_QUIET = stringPreferencesKey("missed_calls_quiet")
-        private val KEY_MISSED_CALLS_QUIET_START = intPreferencesKey("missed_calls_quiet_start")
-        private val KEY_MISSED_CALLS_QUIET_END = intPreferencesKey("missed_calls_quiet_end")
-        private val KEY_MISSED_CALLS_BRIGHTNESS = floatPreferencesKey("missed_calls_brightness")
-        private val KEY_MISSED_CALLS_SPEED = floatPreferencesKey("missed_calls_speed")
-
-        // Call Settings: On a call
         private val KEY_IN_CALL_ENABLED = booleanPreferencesKey("in_call_enabled")
-        private val KEY_IN_CALL_COLOR = longPreferencesKey("in_call_color")
-        private val KEY_IN_CALL_PATTERN = stringPreferencesKey("in_call_pattern")
-        private val KEY_IN_CALL_FACE_DOWN = stringPreferencesKey("in_call_face_down")
-        private val KEY_IN_CALL_DND = stringPreferencesKey("in_call_dnd")
-        private val KEY_IN_CALL_QUIET = stringPreferencesKey("in_call_quiet")
-        private val KEY_IN_CALL_QUIET_START = intPreferencesKey("in_call_quiet_start")
-        private val KEY_IN_CALL_QUIET_END = intPreferencesKey("in_call_quiet_end")
-        private val KEY_IN_CALL_BRIGHTNESS = floatPreferencesKey("in_call_brightness")
-        private val KEY_IN_CALL_SPEED = floatPreferencesKey("in_call_speed")
-
         private val KEY_CALL_RULES_JSON = stringPreferencesKey("contact_rules_json")
         private val KEY_CALL_RULES_SORT = stringPreferencesKey("contact_rules_sort")
 
@@ -134,33 +100,15 @@ class AppStore private constructor(private val appContext: Context) {
         private val KEY_SPLIT_SPEED = floatPreferencesKey("split_speed")
         private val KEY_SPLIT_ANNOUNCE_NEW = booleanPreferencesKey("split_announce_new")
         private val KEY_DEFAULT_NOTIF_ENABLED = booleanPreferencesKey("default_notif_enabled")
-        private val KEY_DEFAULT_NOTIF_COLOR = longPreferencesKey("default_notif_color")
-        private val KEY_DEFAULT_NOTIF_PATTERN = stringPreferencesKey("default_notif_pattern")
-        private val KEY_DEFAULT_NOTIF_FACE_DOWN = stringPreferencesKey("default_notif_face_down")
         private val KEY_DEFAULT_NOTIF_AUTO_COLOR = booleanPreferencesKey("default_notif_auto_color")
-        private val KEY_DEFAULT_NOTIF_DND = stringPreferencesKey("default_notif_dnd")
-        private val KEY_DEFAULT_NOTIF_QUIET = stringPreferencesKey("default_notif_quiet")
-        private val KEY_DEFAULT_NOTIF_QUIET_START = intPreferencesKey("default_notif_quiet_start")
-        private val KEY_DEFAULT_NOTIF_QUIET_END = intPreferencesKey("default_notif_quiet_end")
-        private val KEY_DEFAULT_NOTIF_BRIGHTNESS = floatPreferencesKey("default_notif_brightness")
-        private val KEY_DEFAULT_NOTIF_SPEED = floatPreferencesKey("default_notif_speed")
         private val KEY_FAV_NOTIF_ENABLED = booleanPreferencesKey("fav_notif_enabled")
-        private val KEY_FAV_NOTIF_COLOR = longPreferencesKey("fav_notif_color")
-        private val KEY_FAV_NOTIF_PATTERN = stringPreferencesKey("fav_notif_pattern")
-        private val KEY_FAV_NOTIF_FACE_DOWN = stringPreferencesKey("fav_notif_face_down")
-        private val KEY_FAV_NOTIF_DND = stringPreferencesKey("fav_notif_dnd")
-        private val KEY_FAV_NOTIF_QUIET = stringPreferencesKey("fav_notif_quiet")
-        private val KEY_FAV_NOTIF_QUIET_START = intPreferencesKey("fav_notif_quiet_start")
-        private val KEY_FAV_NOTIF_QUIET_END = intPreferencesKey("fav_notif_quiet_end")
-        private val KEY_FAV_NOTIF_BRIGHTNESS = floatPreferencesKey("fav_notif_brightness")
-        private val KEY_FAV_NOTIF_SPEED = floatPreferencesKey("fav_notif_speed")
         private val KEY_MESSAGE_CONTACT_RULES_JSON = stringPreferencesKey("message_contact_rules_json")
         private val KEY_APP_RULES_JSON = stringPreferencesKey("app_rules_json")
         private val KEY_MESSAGE_CONTACT_RULES_SORT = stringPreferencesKey("message_contact_rules_sort")
         private val KEY_APP_RULES_SORT = stringPreferencesKey("app_rules_sort")
         private val KEY_TEXT_RULES_JSON = stringPreferencesKey("text_rules_json")
 
-        // Battery Indicator Settings
+        // Battery, Gemini, DND, Camera & Priority Settings
         private val KEY_BATTERY_JSON = stringPreferencesKey("battery_settings_json")
         private val KEY_GEMINI_JSON = stringPreferencesKey("gemini_settings_json")
         private val KEY_DND_INDICATOR_JSON = stringPreferencesKey("dnd_indicator_settings_json")
@@ -177,55 +125,31 @@ class AppStore private constructor(private val appContext: Context) {
             KEY_FAV_NOTIF_ENABLED
         ).map { it.name }.toSet()
 
-        private val INT_KEY_NAMES = setOf(
-            KEY_LIT_ALERT_COUNT, KEY_QUIET_HOURS_START, KEY_QUIET_HOURS_END,
-            KEY_OTHER_CONTACTS_QUIET_START, KEY_OTHER_CONTACTS_QUIET_END,
-            KEY_FAV_CALLS_QUIET_START, KEY_FAV_CALLS_QUIET_END,
-            KEY_UNKNOWN_NUMBERS_QUIET_START, KEY_UNKNOWN_NUMBERS_QUIET_END,
-            KEY_MISSED_CALLS_QUIET_START, KEY_MISSED_CALLS_QUIET_END,
-            KEY_IN_CALL_QUIET_START, KEY_IN_CALL_QUIET_END,
-            KEY_NOTIFICATION_DURATION_SEC,
-            KEY_DEFAULT_NOTIF_QUIET_START, KEY_DEFAULT_NOTIF_QUIET_END,
-            KEY_FAV_NOTIF_QUIET_START, KEY_FAV_NOTIF_QUIET_END
-        ).map { it.name }.toSet()
+        private val INT_KEY_NAMES = (
+            setOf(KEY_LIT_ALERT_COUNT, KEY_QUIET_HOURS_START, KEY_QUIET_HOURS_END, KEY_NOTIFICATION_DURATION_SEC) +
+                BuiltInStyle.entries.flatMap { listOf(it.quietStart, it.quietEnd) }
+            ).map { it.name }.toSet()
 
-        private val LONG_KEY_NAMES = setOf(
-            KEY_TRIAL_START_MS, KEY_REVIEW_REQUESTED_MS, KEY_PAUSE_UNTIL_MS,
-            KEY_OTHER_CONTACTS_COLOR, KEY_FAV_CALLS_COLOR, KEY_UNKNOWN_NUMBERS_COLOR,
-            KEY_MISSED_CALLS_COLOR, KEY_IN_CALL_COLOR, KEY_DEFAULT_NOTIF_COLOR,
-            KEY_FAV_NOTIF_COLOR
-        ).map { it.name }.toSet()
+        private val LONG_KEY_NAMES = (
+            setOf(KEY_TRIAL_START_MS, KEY_REVIEW_REQUESTED_MS, KEY_PAUSE_UNTIL_MS) +
+                BuiltInStyle.entries.map { it.color }
+            ).map { it.name }.toSet()
 
-        private val FLOAT_KEY_NAMES = setOf(
-            KEY_OTHER_CONTACTS_BRIGHTNESS, KEY_OTHER_CONTACTS_SPEED,
-            KEY_FAV_CALLS_BRIGHTNESS, KEY_FAV_CALLS_SPEED,
-            KEY_UNKNOWN_NUMBERS_BRIGHTNESS, KEY_UNKNOWN_NUMBERS_SPEED,
-            KEY_MISSED_CALLS_BRIGHTNESS, KEY_MISSED_CALLS_SPEED,
-            KEY_IN_CALL_BRIGHTNESS, KEY_IN_CALL_SPEED,
-            KEY_SPLIT_DIMMEST, KEY_SPLIT_BRIGHTEST, KEY_SPLIT_STEADY, KEY_SPLIT_SPEED,
-            KEY_DEFAULT_NOTIF_BRIGHTNESS, KEY_DEFAULT_NOTIF_SPEED,
-            KEY_FAV_NOTIF_BRIGHTNESS, KEY_FAV_NOTIF_SPEED
-        ).map { it.name }.toSet()
+        private val FLOAT_KEY_NAMES = (
+            setOf(KEY_SPLIT_DIMMEST, KEY_SPLIT_BRIGHTEST, KEY_SPLIT_STEADY, KEY_SPLIT_SPEED) +
+                BuiltInStyle.entries.flatMap { listOf(it.brightness, it.speed) }
+            ).map { it.name }.toSet()
 
-        private val STRING_KEY_NAMES = setOf(
-            KEY_PAUSE_FEATURES, KEY_PAUSE_LAST_FEATURES, KEY_PAUSE_LAST_DURATION,
-            KEY_QUIET_HOURS_SCHEDULE_JSON, KEY_OTHER_CONTACTS_PATTERN,
-            KEY_OTHER_CONTACTS_FACE_DOWN, KEY_OTHER_CONTACTS_DND, KEY_OTHER_CONTACTS_QUIET,
-            KEY_FAV_CALLS_PATTERN, KEY_FAV_CALLS_FACE_DOWN, KEY_FAV_CALLS_DND, KEY_FAV_CALLS_QUIET,
-            KEY_UNKNOWN_NUMBERS_PATTERN, KEY_UNKNOWN_NUMBERS_FACE_DOWN,
-            KEY_UNKNOWN_NUMBERS_DND, KEY_UNKNOWN_NUMBERS_QUIET,
-            KEY_MISSED_CALLS_PATTERN, KEY_MISSED_CALLS_FACE_DOWN,
-            KEY_MISSED_CALLS_DND, KEY_MISSED_CALLS_QUIET,
-            KEY_IN_CALL_PATTERN, KEY_IN_CALL_FACE_DOWN, KEY_IN_CALL_DND, KEY_IN_CALL_QUIET,
-            KEY_CALL_RULES_JSON, KEY_CALL_RULES_SORT, KEY_MULTI_ALERT_MODE, KEY_SPLIT_ANIMATION,
-            KEY_DEFAULT_NOTIF_PATTERN, KEY_DEFAULT_NOTIF_FACE_DOWN,
-            KEY_DEFAULT_NOTIF_DND, KEY_DEFAULT_NOTIF_QUIET,
-            KEY_FAV_NOTIF_PATTERN, KEY_FAV_NOTIF_FACE_DOWN, KEY_FAV_NOTIF_DND, KEY_FAV_NOTIF_QUIET,
-            KEY_MESSAGE_CONTACT_RULES_JSON, KEY_APP_RULES_JSON,
-            KEY_MESSAGE_CONTACT_RULES_SORT, KEY_APP_RULES_SORT, KEY_TEXT_RULES_JSON,
-            KEY_BATTERY_JSON, KEY_GEMINI_JSON, KEY_DND_INDICATOR_JSON,
-            KEY_CAMERA_LIGHT_JSON, KEY_CHANNEL_ORDER
-        ).map { it.name }.toSet()
+        private val STRING_KEY_NAMES = (
+            setOf(
+                KEY_PAUSE_FEATURES, KEY_PAUSE_LAST_FEATURES, KEY_PAUSE_LAST_DURATION,
+                KEY_QUIET_HOURS_SCHEDULE_JSON, KEY_CALL_RULES_JSON, KEY_CALL_RULES_SORT,
+                KEY_MULTI_ALERT_MODE, KEY_SPLIT_ANIMATION, KEY_MESSAGE_CONTACT_RULES_JSON,
+                KEY_APP_RULES_JSON, KEY_MESSAGE_CONTACT_RULES_SORT, KEY_APP_RULES_SORT,
+                KEY_TEXT_RULES_JSON, KEY_BATTERY_JSON, KEY_GEMINI_JSON, KEY_DND_INDICATOR_JSON,
+                KEY_CAMERA_LIGHT_JSON, KEY_CHANNEL_ORDER
+            ) + BuiltInStyle.entries.flatMap { listOf(it.pattern, it.faceDown, it.dnd, it.quiet) }
+            ).map { it.name }.toSet()
 
         /** Checks that a backup value's type matches this store's schema for [name], preventing ClassCastException on read. */
         internal fun isCompatibleBackupValue(name: String, value: Any): Boolean = when (name) {
@@ -599,173 +523,50 @@ class AppStore private constructor(private val appContext: Context) {
         if (value != null) this[key] = value else remove(key)
     }
 
-    suspend fun setOtherContactsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_OTHER_CONTACTS_PATTERN] = pattern.name
-            prefs[KEY_OTHER_CONTACTS_COLOR] = color
-            prefs[KEY_OTHER_CONTACTS_FACE_DOWN] = faceDown.name
-            prefs[KEY_OTHER_CONTACTS_DND] = dndMode.name
-            prefs[KEY_OTHER_CONTACTS_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_OTHER_CONTACTS_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_OTHER_CONTACTS_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_OTHER_CONTACTS_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_OTHER_CONTACTS_SPEED] = clampSpeed(speed)
-        }
+    private fun MutablePreferences.writeStyle(target: BuiltInStyle, style: RuleStyle) {
+        this[target.pattern] = style.pattern.name
+        this[target.color] = style.color
+        this[target.faceDown] = style.faceDown.name
+        this[target.dnd] = style.dndMode.name
+        this[target.quiet] = style.quietHoursMode.name
+        putOrRemove(target.quietStart, style.quietHoursStartMinutes)
+        putOrRemove(target.quietEnd, style.quietHoursEndMinutes)
+        this[target.brightness] = clampBrightness(style.brightness)
+        this[target.speed] = clampSpeed(style.speed)
     }
 
-    suspend fun setFavouriteCallsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_FAV_CALLS_PATTERN] = pattern.name
-            prefs[KEY_FAV_CALLS_COLOR] = color
-            prefs[KEY_FAV_CALLS_FACE_DOWN] = faceDown.name
-            prefs[KEY_FAV_CALLS_DND] = dndMode.name
-            prefs[KEY_FAV_CALLS_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_FAV_CALLS_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_FAV_CALLS_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_FAV_CALLS_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_FAV_CALLS_SPEED] = clampSpeed(speed)
-        }
+    private fun readStyle(
+        prefs: Preferences,
+        target: BuiltInStyle,
+        defaultPattern: PatternMode,
+        defaultColor: Long,
+        defaultFaceDown: FaceDownMode,
+        defaultDnd: DndMode,
+        defaultQuiet: QuietHoursMode,
+        defaultQuietStart: Int?,
+        defaultQuietEnd: Int?,
+        defaultBrightness: Float,
+        defaultSpeed: Float
+    ) = RuleStyle(
+        pattern = enumOr(prefs[target.pattern], defaultPattern),
+        color = prefs[target.color] ?: defaultColor,
+        faceDown = enumOr(prefs[target.faceDown], defaultFaceDown),
+        dndMode = enumOr(prefs[target.dnd], defaultDnd),
+        quietHoursMode = enumOr(prefs[target.quiet], defaultQuiet),
+        quietHoursStartMinutes = prefs[target.quietStart] ?: defaultQuietStart,
+        quietHoursEndMinutes = prefs[target.quietEnd] ?: defaultQuietEnd,
+        brightness = clampBrightness(prefs[target.brightness] ?: defaultBrightness),
+        speed = clampSpeed(prefs[target.speed] ?: defaultSpeed)
+    )
+
+    suspend fun setBuiltInStyle(target: BuiltInStyle, style: RuleStyle) {
+        appContext.dataStore.edit { it.writeStyle(target, style) }
     }
 
-    suspend fun setUnknownNumbersStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
+    suspend fun setDefaultNotifStyle(style: RuleStyle, autoColor: Boolean) {
         appContext.dataStore.edit { prefs ->
-            prefs[KEY_UNKNOWN_NUMBERS_PATTERN] = pattern.name
-            prefs[KEY_UNKNOWN_NUMBERS_COLOR] = color
-            prefs[KEY_UNKNOWN_NUMBERS_FACE_DOWN] = faceDown.name
-            prefs[KEY_UNKNOWN_NUMBERS_DND] = dndMode.name
-            prefs[KEY_UNKNOWN_NUMBERS_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_UNKNOWN_NUMBERS_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_UNKNOWN_NUMBERS_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_UNKNOWN_NUMBERS_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_UNKNOWN_NUMBERS_SPEED] = clampSpeed(speed)
-        }
-    }
-
-    suspend fun setMissedCallsStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_MISSED_CALLS_PATTERN] = pattern.name
-            prefs[KEY_MISSED_CALLS_COLOR] = color
-            prefs[KEY_MISSED_CALLS_FACE_DOWN] = faceDown.name
-            prefs[KEY_MISSED_CALLS_DND] = dndMode.name
-            prefs[KEY_MISSED_CALLS_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_MISSED_CALLS_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_MISSED_CALLS_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_MISSED_CALLS_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_MISSED_CALLS_SPEED] = clampSpeed(speed)
-        }
-    }
-
-    suspend fun setInCallStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_IN_CALL_PATTERN] = pattern.name
-            prefs[KEY_IN_CALL_COLOR] = color
-            prefs[KEY_IN_CALL_FACE_DOWN] = faceDown.name
-            prefs[KEY_IN_CALL_DND] = dndMode.name
-            prefs[KEY_IN_CALL_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_IN_CALL_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_IN_CALL_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_IN_CALL_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_IN_CALL_SPEED] = clampSpeed(speed)
-        }
-    }
-
-    suspend fun setDefaultNotifStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        autoColor: Boolean,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_DEFAULT_NOTIF_PATTERN] = pattern.name
-            prefs[KEY_DEFAULT_NOTIF_COLOR] = color
-            prefs[KEY_DEFAULT_NOTIF_FACE_DOWN] = faceDown.name
+            prefs.writeStyle(BuiltInStyle.DEFAULT_NOTIF, style)
             prefs[KEY_DEFAULT_NOTIF_AUTO_COLOR] = autoColor
-            prefs[KEY_DEFAULT_NOTIF_DND] = dndMode.name
-            prefs[KEY_DEFAULT_NOTIF_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_DEFAULT_NOTIF_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_DEFAULT_NOTIF_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_DEFAULT_NOTIF_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_DEFAULT_NOTIF_SPEED] = clampSpeed(speed)
-        }
-    }
-
-    suspend fun setFavouriteNotifStyle(
-        pattern: PatternMode,
-        color: Long,
-        faceDown: FaceDownMode,
-        dndMode: DndMode,
-        quietHoursMode: QuietHoursMode,
-        quietHoursStartMinutes: Int?,
-        quietHoursEndMinutes: Int?,
-        brightness: Float,
-        speed: Float
-    ) {
-        appContext.dataStore.edit { prefs ->
-            prefs[KEY_FAV_NOTIF_PATTERN] = pattern.name
-            prefs[KEY_FAV_NOTIF_COLOR] = color
-            prefs[KEY_FAV_NOTIF_FACE_DOWN] = faceDown.name
-            prefs[KEY_FAV_NOTIF_DND] = dndMode.name
-            prefs[KEY_FAV_NOTIF_QUIET] = quietHoursMode.name
-            prefs.putOrRemove(KEY_FAV_NOTIF_QUIET_START, quietHoursStartMinutes)
-            prefs.putOrRemove(KEY_FAV_NOTIF_QUIET_END, quietHoursEndMinutes)
-            prefs[KEY_FAV_NOTIF_BRIGHTNESS] = clampBrightness(brightness)
-            prefs[KEY_FAV_NOTIF_SPEED] = clampSpeed(speed)
         }
     }
 
@@ -913,6 +714,48 @@ class AppStore private constructor(private val appContext: Context) {
 
     private fun buildSnapshot(prefs: Preferences): SettingsSnapshot {
         val d = DEFAULT_SETTINGS_SNAPSHOT
+        val other = readStyle(
+            prefs, BuiltInStyle.OTHER_CONTACTS, d.otherContactsPattern, d.otherContactsColor,
+            d.otherContactsFaceDownMode, d.otherContactsDndMode, d.otherContactsQuietHoursMode,
+            d.otherContactsQuietHoursStartMinutes, d.otherContactsQuietHoursEndMinutes,
+            d.otherContactsBrightness, d.otherContactsSpeed
+        )
+        val favCalls = readStyle(
+            prefs, BuiltInStyle.FAVOURITE_CALLS, d.favouriteCallsPattern, d.favouriteCallsColor,
+            d.favouriteCallsFaceDownMode, d.favouriteCallsDndMode, d.favouriteCallsQuietHoursMode,
+            d.favouriteCallsQuietHoursStartMinutes, d.favouriteCallsQuietHoursEndMinutes,
+            d.favouriteCallsBrightness, d.favouriteCallsSpeed
+        )
+        val unknown = readStyle(
+            prefs, BuiltInStyle.UNKNOWN_NUMBERS, d.unknownNumbersPattern, d.unknownNumbersColor,
+            d.unknownNumbersFaceDownMode, d.unknownNumbersDndMode, d.unknownNumbersQuietHoursMode,
+            d.unknownNumbersQuietHoursStartMinutes, d.unknownNumbersQuietHoursEndMinutes,
+            d.unknownNumbersBrightness, d.unknownNumbersSpeed
+        )
+        val missed = readStyle(
+            prefs, BuiltInStyle.MISSED_CALLS, d.missedCallsPattern, d.missedCallsColor,
+            d.missedCallsFaceDownMode, d.missedCallsDndMode, d.missedCallsQuietHoursMode,
+            d.missedCallsQuietHoursStartMinutes, d.missedCallsQuietHoursEndMinutes,
+            d.missedCallsBrightness, d.missedCallsSpeed
+        )
+        val inCall = readStyle(
+            prefs, BuiltInStyle.IN_CALL, d.inCallPattern, d.inCallColor,
+            d.inCallFaceDownMode, d.inCallDndMode, d.inCallQuietHoursMode,
+            d.inCallQuietHoursStartMinutes, d.inCallQuietHoursEndMinutes,
+            d.inCallBrightness, d.inCallSpeed
+        )
+        val defaultNotif = readStyle(
+            prefs, BuiltInStyle.DEFAULT_NOTIF, d.defaultNotifPattern, d.defaultNotifColor,
+            d.defaultNotifFaceDownMode, d.defaultNotifDndMode, d.defaultNotifQuietHoursMode,
+            d.defaultNotifQuietHoursStartMinutes, d.defaultNotifQuietHoursEndMinutes,
+            d.defaultNotifBrightness, d.defaultNotifSpeed
+        )
+        val favNotif = readStyle(
+            prefs, BuiltInStyle.FAVOURITE_NOTIF, d.favouriteNotifPattern, d.favouriteNotifColor,
+            d.favouriteNotifFaceDownMode, d.favouriteNotifDndMode, d.favouriteNotifQuietHoursMode,
+            d.favouriteNotifQuietHoursStartMinutes, d.favouriteNotifQuietHoursEndMinutes,
+            d.favouriteNotifBrightness, d.favouriteNotifSpeed
+        )
         return SettingsSnapshot(
             isOnlyWhenFaceDown = prefs[KEY_ONLY_WHEN_FACE_DOWN] ?: d.isOnlyWhenFaceDown,
             suppressDuringDnd = prefs[KEY_SUPPRESS_DND] ?: d.suppressDuringDnd,
@@ -926,55 +769,55 @@ class AppStore private constructor(private val appContext: Context) {
             contactRules = readContactRules(prefs[KEY_CALL_RULES_JSON]),
             callRuleSort = enumOr(prefs[KEY_CALL_RULES_SORT], d.callRuleSort),
             isOtherContactsEnabled = prefs[KEY_OTHER_CONTACTS_ENABLED] ?: d.isOtherContactsEnabled,
-            otherContactsColor = prefs[KEY_OTHER_CONTACTS_COLOR] ?: d.otherContactsColor,
-            otherContactsPattern = enumOr(prefs[KEY_OTHER_CONTACTS_PATTERN], d.otherContactsPattern),
-            otherContactsFaceDownMode = enumOr(prefs[KEY_OTHER_CONTACTS_FACE_DOWN], d.otherContactsFaceDownMode),
-            otherContactsDndMode = enumOr(prefs[KEY_OTHER_CONTACTS_DND], d.otherContactsDndMode),
-            otherContactsQuietHoursMode = enumOr(prefs[KEY_OTHER_CONTACTS_QUIET], d.otherContactsQuietHoursMode),
-            otherContactsQuietHoursStartMinutes = prefs[KEY_OTHER_CONTACTS_QUIET_START] ?: d.otherContactsQuietHoursStartMinutes,
-            otherContactsQuietHoursEndMinutes = prefs[KEY_OTHER_CONTACTS_QUIET_END] ?: d.otherContactsQuietHoursEndMinutes,
-            otherContactsBrightness = clampBrightness(prefs[KEY_OTHER_CONTACTS_BRIGHTNESS] ?: d.otherContactsBrightness),
-            otherContactsSpeed = clampSpeed(prefs[KEY_OTHER_CONTACTS_SPEED] ?: d.otherContactsSpeed),
+            otherContactsColor = other.color,
+            otherContactsPattern = other.pattern,
+            otherContactsFaceDownMode = other.faceDown,
+            otherContactsDndMode = other.dndMode,
+            otherContactsQuietHoursMode = other.quietHoursMode,
+            otherContactsQuietHoursStartMinutes = other.quietHoursStartMinutes,
+            otherContactsQuietHoursEndMinutes = other.quietHoursEndMinutes,
+            otherContactsBrightness = other.brightness,
+            otherContactsSpeed = other.speed,
             isFavouriteCallsEnabled = prefs[KEY_FAV_CALLS_ENABLED] ?: d.isFavouriteCallsEnabled,
-            favouriteCallsColor = prefs[KEY_FAV_CALLS_COLOR] ?: d.favouriteCallsColor,
-            favouriteCallsPattern = enumOr(prefs[KEY_FAV_CALLS_PATTERN], d.favouriteCallsPattern),
-            favouriteCallsFaceDownMode = enumOr(prefs[KEY_FAV_CALLS_FACE_DOWN], d.favouriteCallsFaceDownMode),
-            favouriteCallsDndMode = enumOr(prefs[KEY_FAV_CALLS_DND], d.favouriteCallsDndMode),
-            favouriteCallsQuietHoursMode = enumOr(prefs[KEY_FAV_CALLS_QUIET], d.favouriteCallsQuietHoursMode),
-            favouriteCallsQuietHoursStartMinutes = prefs[KEY_FAV_CALLS_QUIET_START] ?: d.favouriteCallsQuietHoursStartMinutes,
-            favouriteCallsQuietHoursEndMinutes = prefs[KEY_FAV_CALLS_QUIET_END] ?: d.favouriteCallsQuietHoursEndMinutes,
-            favouriteCallsBrightness = clampBrightness(prefs[KEY_FAV_CALLS_BRIGHTNESS] ?: d.favouriteCallsBrightness),
-            favouriteCallsSpeed = clampSpeed(prefs[KEY_FAV_CALLS_SPEED] ?: d.favouriteCallsSpeed),
+            favouriteCallsColor = favCalls.color,
+            favouriteCallsPattern = favCalls.pattern,
+            favouriteCallsFaceDownMode = favCalls.faceDown,
+            favouriteCallsDndMode = favCalls.dndMode,
+            favouriteCallsQuietHoursMode = favCalls.quietHoursMode,
+            favouriteCallsQuietHoursStartMinutes = favCalls.quietHoursStartMinutes,
+            favouriteCallsQuietHoursEndMinutes = favCalls.quietHoursEndMinutes,
+            favouriteCallsBrightness = favCalls.brightness,
+            favouriteCallsSpeed = favCalls.speed,
             isUnknownNumbersEnabled = prefs[KEY_UNKNOWN_NUMBERS_ENABLED] ?: d.isUnknownNumbersEnabled,
-            unknownNumbersColor = prefs[KEY_UNKNOWN_NUMBERS_COLOR] ?: d.unknownNumbersColor,
-            unknownNumbersPattern = enumOr(prefs[KEY_UNKNOWN_NUMBERS_PATTERN], d.unknownNumbersPattern),
-            unknownNumbersFaceDownMode = enumOr(prefs[KEY_UNKNOWN_NUMBERS_FACE_DOWN], d.unknownNumbersFaceDownMode),
-            unknownNumbersDndMode = enumOr(prefs[KEY_UNKNOWN_NUMBERS_DND], d.unknownNumbersDndMode),
-            unknownNumbersQuietHoursMode = enumOr(prefs[KEY_UNKNOWN_NUMBERS_QUIET], d.unknownNumbersQuietHoursMode),
-            unknownNumbersQuietHoursStartMinutes = prefs[KEY_UNKNOWN_NUMBERS_QUIET_START] ?: d.unknownNumbersQuietHoursStartMinutes,
-            unknownNumbersQuietHoursEndMinutes = prefs[KEY_UNKNOWN_NUMBERS_QUIET_END] ?: d.unknownNumbersQuietHoursEndMinutes,
-            unknownNumbersBrightness = clampBrightness(prefs[KEY_UNKNOWN_NUMBERS_BRIGHTNESS] ?: d.unknownNumbersBrightness),
-            unknownNumbersSpeed = clampSpeed(prefs[KEY_UNKNOWN_NUMBERS_SPEED] ?: d.unknownNumbersSpeed),
+            unknownNumbersColor = unknown.color,
+            unknownNumbersPattern = unknown.pattern,
+            unknownNumbersFaceDownMode = unknown.faceDown,
+            unknownNumbersDndMode = unknown.dndMode,
+            unknownNumbersQuietHoursMode = unknown.quietHoursMode,
+            unknownNumbersQuietHoursStartMinutes = unknown.quietHoursStartMinutes,
+            unknownNumbersQuietHoursEndMinutes = unknown.quietHoursEndMinutes,
+            unknownNumbersBrightness = unknown.brightness,
+            unknownNumbersSpeed = unknown.speed,
             isMissedCallsEnabled = prefs[KEY_MISSED_CALLS_ENABLED] ?: d.isMissedCallsEnabled,
-            missedCallsColor = prefs[KEY_MISSED_CALLS_COLOR] ?: d.missedCallsColor,
-            missedCallsPattern = enumOr(prefs[KEY_MISSED_CALLS_PATTERN], d.missedCallsPattern),
-            missedCallsFaceDownMode = enumOr(prefs[KEY_MISSED_CALLS_FACE_DOWN], d.missedCallsFaceDownMode),
-            missedCallsDndMode = enumOr(prefs[KEY_MISSED_CALLS_DND], d.missedCallsDndMode),
-            missedCallsQuietHoursMode = enumOr(prefs[KEY_MISSED_CALLS_QUIET], d.missedCallsQuietHoursMode),
-            missedCallsQuietHoursStartMinutes = prefs[KEY_MISSED_CALLS_QUIET_START] ?: d.missedCallsQuietHoursStartMinutes,
-            missedCallsQuietHoursEndMinutes = prefs[KEY_MISSED_CALLS_QUIET_END] ?: d.missedCallsQuietHoursEndMinutes,
-            missedCallsBrightness = clampBrightness(prefs[KEY_MISSED_CALLS_BRIGHTNESS] ?: d.missedCallsBrightness),
-            missedCallsSpeed = clampSpeed(prefs[KEY_MISSED_CALLS_SPEED] ?: d.missedCallsSpeed),
+            missedCallsColor = missed.color,
+            missedCallsPattern = missed.pattern,
+            missedCallsFaceDownMode = missed.faceDown,
+            missedCallsDndMode = missed.dndMode,
+            missedCallsQuietHoursMode = missed.quietHoursMode,
+            missedCallsQuietHoursStartMinutes = missed.quietHoursStartMinutes,
+            missedCallsQuietHoursEndMinutes = missed.quietHoursEndMinutes,
+            missedCallsBrightness = missed.brightness,
+            missedCallsSpeed = missed.speed,
             isInCallEnabled = prefs[KEY_IN_CALL_ENABLED] ?: d.isInCallEnabled,
-            inCallColor = prefs[KEY_IN_CALL_COLOR] ?: d.inCallColor,
-            inCallPattern = enumOr(prefs[KEY_IN_CALL_PATTERN], d.inCallPattern),
-            inCallFaceDownMode = enumOr(prefs[KEY_IN_CALL_FACE_DOWN], d.inCallFaceDownMode),
-            inCallDndMode = enumOr(prefs[KEY_IN_CALL_DND], d.inCallDndMode),
-            inCallQuietHoursMode = enumOr(prefs[KEY_IN_CALL_QUIET], d.inCallQuietHoursMode),
-            inCallQuietHoursStartMinutes = prefs[KEY_IN_CALL_QUIET_START] ?: d.inCallQuietHoursStartMinutes,
-            inCallQuietHoursEndMinutes = prefs[KEY_IN_CALL_QUIET_END] ?: d.inCallQuietHoursEndMinutes,
-            inCallBrightness = clampBrightness(prefs[KEY_IN_CALL_BRIGHTNESS] ?: d.inCallBrightness),
-            inCallSpeed = clampSpeed(prefs[KEY_IN_CALL_SPEED] ?: d.inCallSpeed),
+            inCallColor = inCall.color,
+            inCallPattern = inCall.pattern,
+            inCallFaceDownMode = inCall.faceDown,
+            inCallDndMode = inCall.dndMode,
+            inCallQuietHoursMode = inCall.quietHoursMode,
+            inCallQuietHoursStartMinutes = inCall.quietHoursStartMinutes,
+            inCallQuietHoursEndMinutes = inCall.quietHoursEndMinutes,
+            inCallBrightness = inCall.brightness,
+            inCallSpeed = inCall.speed,
             isNotificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: d.isNotificationsEnabled,
             notificationDurationSeconds = prefs[KEY_NOTIFICATION_DURATION_SEC] ?: d.notificationDurationSeconds,
             multiAlertMode = readMultiAlertMode(prefs),
@@ -983,26 +826,26 @@ class AppStore private constructor(private val appContext: Context) {
             splitSpeed = clampSpeed(prefs[KEY_SPLIT_SPEED] ?: d.splitSpeed),
             splitAnnounceNew = prefs[KEY_SPLIT_ANNOUNCE_NEW] ?: d.splitAnnounceNew,
             isDefaultNotifEnabled = prefs[KEY_DEFAULT_NOTIF_ENABLED] ?: d.isDefaultNotifEnabled,
-            defaultNotifColor = prefs[KEY_DEFAULT_NOTIF_COLOR] ?: d.defaultNotifColor,
-            defaultNotifPattern = enumOr(prefs[KEY_DEFAULT_NOTIF_PATTERN], d.defaultNotifPattern),
-            defaultNotifFaceDownMode = enumOr(prefs[KEY_DEFAULT_NOTIF_FACE_DOWN], d.defaultNotifFaceDownMode),
+            defaultNotifColor = defaultNotif.color,
+            defaultNotifPattern = defaultNotif.pattern,
+            defaultNotifFaceDownMode = defaultNotif.faceDown,
             isDefaultNotifAutoColor = prefs[KEY_DEFAULT_NOTIF_AUTO_COLOR] ?: d.isDefaultNotifAutoColor,
-            defaultNotifDndMode = enumOr(prefs[KEY_DEFAULT_NOTIF_DND], d.defaultNotifDndMode),
-            defaultNotifQuietHoursMode = enumOr(prefs[KEY_DEFAULT_NOTIF_QUIET], d.defaultNotifQuietHoursMode),
-            defaultNotifQuietHoursStartMinutes = prefs[KEY_DEFAULT_NOTIF_QUIET_START] ?: d.defaultNotifQuietHoursStartMinutes,
-            defaultNotifQuietHoursEndMinutes = prefs[KEY_DEFAULT_NOTIF_QUIET_END] ?: d.defaultNotifQuietHoursEndMinutes,
-            defaultNotifBrightness = clampBrightness(prefs[KEY_DEFAULT_NOTIF_BRIGHTNESS] ?: d.defaultNotifBrightness),
-            defaultNotifSpeed = clampSpeed(prefs[KEY_DEFAULT_NOTIF_SPEED] ?: d.defaultNotifSpeed),
+            defaultNotifDndMode = defaultNotif.dndMode,
+            defaultNotifQuietHoursMode = defaultNotif.quietHoursMode,
+            defaultNotifQuietHoursStartMinutes = defaultNotif.quietHoursStartMinutes,
+            defaultNotifQuietHoursEndMinutes = defaultNotif.quietHoursEndMinutes,
+            defaultNotifBrightness = defaultNotif.brightness,
+            defaultNotifSpeed = defaultNotif.speed,
             isFavouriteNotifEnabled = prefs[KEY_FAV_NOTIF_ENABLED] ?: d.isFavouriteNotifEnabled,
-            favouriteNotifColor = prefs[KEY_FAV_NOTIF_COLOR] ?: d.favouriteNotifColor,
-            favouriteNotifPattern = enumOr(prefs[KEY_FAV_NOTIF_PATTERN], d.favouriteNotifPattern),
-            favouriteNotifFaceDownMode = enumOr(prefs[KEY_FAV_NOTIF_FACE_DOWN], d.favouriteNotifFaceDownMode),
-            favouriteNotifDndMode = enumOr(prefs[KEY_FAV_NOTIF_DND], d.favouriteNotifDndMode),
-            favouriteNotifQuietHoursMode = enumOr(prefs[KEY_FAV_NOTIF_QUIET], d.favouriteNotifQuietHoursMode),
-            favouriteNotifQuietHoursStartMinutes = prefs[KEY_FAV_NOTIF_QUIET_START] ?: d.favouriteNotifQuietHoursStartMinutes,
-            favouriteNotifQuietHoursEndMinutes = prefs[KEY_FAV_NOTIF_QUIET_END] ?: d.favouriteNotifQuietHoursEndMinutes,
-            favouriteNotifBrightness = clampBrightness(prefs[KEY_FAV_NOTIF_BRIGHTNESS] ?: d.favouriteNotifBrightness),
-            favouriteNotifSpeed = clampSpeed(prefs[KEY_FAV_NOTIF_SPEED] ?: d.favouriteNotifSpeed),
+            favouriteNotifColor = favNotif.color,
+            favouriteNotifPattern = favNotif.pattern,
+            favouriteNotifFaceDownMode = favNotif.faceDown,
+            favouriteNotifDndMode = favNotif.dndMode,
+            favouriteNotifQuietHoursMode = favNotif.quietHoursMode,
+            favouriteNotifQuietHoursStartMinutes = favNotif.quietHoursStartMinutes,
+            favouriteNotifQuietHoursEndMinutes = favNotif.quietHoursEndMinutes,
+            favouriteNotifBrightness = favNotif.brightness,
+            favouriteNotifSpeed = favNotif.speed,
             messageContactRules = readMessageRules(prefs[KEY_MESSAGE_CONTACT_RULES_JSON]),
             appRules = readAppRules(prefs[KEY_APP_RULES_JSON]),
             textRules = readTextRules(prefs[KEY_TEXT_RULES_JSON]),

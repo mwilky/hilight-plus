@@ -221,6 +221,21 @@ enum class RuleSort(val titleRes: Int, val contactTitleRes: Int = titleRes) {
 }
 
 /**
+ * Shared look and condition overrides for a rule or built-in tier.
+ */
+data class RuleStyle(
+    val pattern: PatternMode,
+    val color: Long,
+    val faceDown: FaceDownMode = FaceDownMode.INHERIT,
+    val dndMode: DndMode = DndMode.INHERIT,
+    val quietHoursMode: QuietHoursMode = QuietHoursMode.INHERIT,
+    val quietHoursStartMinutes: Int? = null,
+    val quietHoursEndMinutes: Int? = null,
+    val brightness: Float = DEFAULT_BRIGHTNESS,
+    val speed: Float = DEFAULT_SPEED
+)
+
+/**
  * Lighting rule assigned to a specific contact for Incoming Calls.
  */
 data class ContactRule(

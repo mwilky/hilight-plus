@@ -127,6 +127,7 @@ import com.mwilky.hilight.plus.FaceDownMode
 import com.mwilky.hilight.plus.PatternMode
 import com.mwilky.hilight.plus.QuietHoursMode
 import com.mwilky.hilight.plus.R
+import com.mwilky.hilight.plus.RuleStyle
 import com.mwilky.hilight.plus.SeenChannel
 import com.mwilky.hilight.plus.TextMatch
 import com.mwilky.hilight.plus.TextMatchField
@@ -174,7 +175,19 @@ data class RuleEditorResult(
     val textMatch: TextMatch? = null,
     val excludedChannelIds: Set<String> = emptySet(),
     val lightFor: AppLightFor = AppLightFor.NOTIFICATIONS
-)
+) {
+    fun toRuleStyle() = RuleStyle(
+        pattern = pattern,
+        color = color,
+        faceDown = faceDown,
+        dndMode = dndMode,
+        quietHoursMode = quietHoursMode,
+        quietHoursStartMinutes = quietHoursStartMinutes,
+        quietHoursEndMinutes = quietHoursEndMinutes,
+        brightness = brightness,
+        speed = speed
+    )
+}
 
 /**
  * The editor's pattern picker, a short row per group, so it never becomes one long row. The DND
