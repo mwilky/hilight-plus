@@ -107,7 +107,7 @@ class NotificationTrigger : NotificationListenerService() {
         super.onDestroy()
         isListenerConnected = false
         job.cancel()
-        DeviceOrientationDetector.stopMonitoring()
+        DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_NOTIFICATIONS)
         PocketDetector.release(PocketDetector.TOKEN_NOTIFICATIONS)
         // The tracker dies with this instance, so nothing could ever remove the alerts it posted,
         // and no removal will arrive to end a ringing call: e.g. notification access was revoked
