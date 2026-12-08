@@ -1,13 +1,13 @@
 package com.mwilky.hilight.plus.telephony
 
 import android.content.Context
+import android.os.SystemClock
 import com.mwilky.hilight.plus.AppStore
 import com.mwilky.hilight.plus.DebugLog
 import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.PatternMode
 import com.mwilky.hilight.plus.QuietHoursMode
 import com.mwilky.hilight.plus.core.DeviceOrientationDetector
-import com.mwilky.hilight.plus.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +16,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Shows the "On a call" look while a call is under way: from the moment its notification reads
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
 internal object InCallProcessor {
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var settingsWatchStarted = false
+    private val settingsWatchStarted = AtomicBoolean(false)
 
     // Calls under way, by notification key, and when each one's removal was seen (it may yet be
     // undone by a re-post, as the dialer does when the screen turns off).
@@ -86,10 +87,9 @@ internal object InCallProcessor {
     }
 
     private fun ensureSettingsWatch(appContext: Context) {
-        if (settingsWatchStarted) return
-        settingsWatchStarted = true
+        if (!settingsWatchStarted.compareAndSet(false, true)) return
         scope.launch {
-            appContext.dataStore.data.collect { events.trySend(Event.Apply(appContext)) }
+            AppStore.get(appContext).settingsFlow.collect { events.trySend(Event.Apply(appContext)) }
         }
     }
 
@@ -100,9 +100,10 @@ internal object InCallProcessor {
                 removedAtMs.remove(event.key)
                 if (activeKeys.add(event.key)) DebugLog.i(TAG, "Call under way (${DebugLog.redactKey(event.key)})")
             }
-            is Event.NotInProgress -> end(event.key, "no longer under way")
-            is Event.Removed -> if (event.key in activeKeys) {
-                removedAtMs[event.key] = System.currentTimeMillis()
+            is Event.NotInProgress -> if (!end(event.key, "no longer under way")) return
+            is Event.Removed -> {
+                if (event.key !in activeKeys) return
+                removedAtMs[event.key] = SystemClock.elapsedRealtime()
                 scope.launch {
                     delay(REMOVAL_GRACE_MS + 100L)
                     events.trySend(Event.Beat(context))
@@ -112,19 +113,21 @@ internal object InCallProcessor {
             is Event.ShadeSync -> activeKeys.filter { it !in event.shadeKeys }.forEach { end(it, "gone after listener reconnect") }
             is Event.ListenerGone -> activeKeys.toList().forEach { end(it, "lost with the notification listener") }
             is Event.Beat -> {
-                val now = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
                 removedAtMs.filterValues { now - it >= REMOVAL_GRACE_MS }.keys.forEach { end(it, "removed with no re-post") }
                 val shade = shadeKeys?.invoke()
                 if (shade != null) activeKeys.filter { it !in shade && it !in removedAtMs }.forEach { end(it, "no longer in the shade") }
             }
-            is Event.Apply -> Unit
+            is Event.Apply -> if (activeKeys.isEmpty() && !lit) return
         }
         apply(context)
     }
 
-    private fun end(key: String, reason: String) {
+    private fun end(key: String, reason: String): Boolean {
         removedAtMs.remove(key)
-        if (activeKeys.remove(key)) DebugLog.i(TAG, "Call $reason (${DebugLog.redactKey(key)})")
+        val removed = activeKeys.remove(key)
+        if (removed) DebugLog.i(TAG, "Call $reason (${DebugLog.redactKey(key)})")
+        return removed
     }
 
     /** Lights, repeats or clears the look to match the calls under way and the settings. */

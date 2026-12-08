@@ -12,7 +12,6 @@ import com.mwilky.hilight.plus.QuietHoursMode
 import com.mwilky.hilight.plus.SettingsSnapshot
 import com.mwilky.hilight.plus.core.DeviceOrientationDetector
 import com.mwilky.hilight.plus.core.PocketDetector
-import com.mwilky.hilight.plus.dataStore
 import com.mwilky.hilight.plus.isFavouriteContactName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Lights the ring for a ringing call and resolves the caller through four tiers:
@@ -41,7 +41,7 @@ internal object IncomingCallProcessor {
     private val events = Channel<CallEvent>(Channel.UNLIMITED)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
-    @Volatile private var settingsWatchStarted = false
+    private val settingsWatchStarted = AtomicBoolean(false)
 
     // The one call currently ringing, by notification key.
     private var ringingKey: String? = null
@@ -99,10 +99,9 @@ internal object IncomingCallProcessor {
     }
 
     private fun ensureSettingsWatch(appContext: Context) {
-        if (settingsWatchStarted) return
-        settingsWatchStarted = true
+        if (!settingsWatchStarted.compareAndSet(false, true)) return
         scope.launch {
-            appContext.dataStore.data.collect {
+            AppStore.get(appContext).settingsFlow.collect {
                 lock.withLock {
                     if (ringingKey != null) {
                         startResolvedCall(appContext, AppStore.get(appContext), LightController.get(appContext), ringingCallerName)

@@ -180,80 +180,107 @@ class AppStore private constructor(private val appContext: Context) {
 
     val isOnboardingCompleted: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_ONBOARDING_COMPLETED] ?: false }
+        .distinctUntilChanged()
 
     val isConnectPromptShown: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_CONNECT_PROMPT_SHOWN] ?: false }
+        .distinctUntilChanged()
 
     val trialStartMillis: Flow<Long?> = appContext.dataStore.data
         .map { it[KEY_TRIAL_START_MS] }
+        .distinctUntilChanged()
 
     val isPurchased: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_PURCHASED] ?: false }
+        .distinctUntilChanged()
 
     val litAlertCount: Flow<Int> = appContext.dataStore.data
         .map { it[KEY_LIT_ALERT_COUNT] ?: 0 }
+        .distinctUntilChanged()
 
     val reviewRequestedMillis: Flow<Long?> = appContext.dataStore.data
         .map { it[KEY_REVIEW_REQUESTED_MS] }
+        .distinctUntilChanged()
 
     val isOnlyWhenFaceDown: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_ONLY_WHEN_FACE_DOWN] ?: false }
+        .distinctUntilChanged()
 
     val suppressDuringDnd: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_SUPPRESS_DND] ?: false }
+        .distinctUntilChanged()
 
     val pocketMode: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_POCKET_MODE] ?: DEFAULT_SETTINGS_SNAPSHOT.pocketMode }
+        .distinctUntilChanged()
 
     val cameraHold: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_CAMERA_HOLD] ?: DEFAULT_SETTINGS_SNAPSHOT.cameraHold }
+        .distinctUntilChanged()
 
     val quietHoursEnabled: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_QUIET_HOURS_ENABLED] ?: false }
+        .distinctUntilChanged()
 
     val quietHoursStartMinutes: Flow<Int> = appContext.dataStore.data
         .map { it[KEY_QUIET_HOURS_START] ?: 22 * 60 }
+        .distinctUntilChanged()
 
     val quietHoursEndMinutes: Flow<Int> = appContext.dataStore.data
         .map { it[KEY_QUIET_HOURS_END] ?: 7 * 60 }
+        .distinctUntilChanged()
 
     val quietHoursSchedule: Flow<QuietHoursSchedule> = appContext.dataStore.data
         .map { QuietHoursSchedule.fromJson(it[KEY_QUIET_HOURS_SCHEDULE_JSON]) }
+        .distinctUntilChanged()
 
     val isCallLightsEnabled: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_CALL_LIGHTS_ENABLED] ?: true }
+        .distinctUntilChanged()
 
     val isNotificationsEnabled: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_NOTIFICATIONS_ENABLED] ?: true }
+        .distinctUntilChanged()
 
     val multiAlertMode: Flow<MultiAlertMode> = appContext.dataStore.data
         .map { readMultiAlertMode(it) }
+        .distinctUntilChanged()
 
-    val isCycleNotifications: Flow<Boolean> = multiAlertMode.map { it.keepsQueue }
+    val isCycleNotifications: Flow<Boolean> = multiAlertMode
+        .map { it.keepsQueue }
+        .distinctUntilChanged()
 
     val splitAnimation: Flow<SplitAnimation> = appContext.dataStore.data
         .map { SplitAnimation.fromId(it[KEY_SPLIT_ANIMATION]) }
+        .distinctUntilChanged()
 
     val splitLook: Flow<SplitLook> = appContext.dataStore.data
         .map(::readSplitLook)
+        .distinctUntilChanged()
 
     val splitSpeed: Flow<Float> = appContext.dataStore.data
         .map { clampSpeed(it[KEY_SPLIT_SPEED] ?: DEFAULT_SPEED) }
+        .distinctUntilChanged()
 
     val splitAnnounceNew: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_SPLIT_ANNOUNCE_NEW] ?: false }
+        .distinctUntilChanged()
 
     val battery: Flow<BatterySettings> = appContext.dataStore.data
         .map { BatterySettings.fromJson(it[KEY_BATTERY_JSON]) }
+        .distinctUntilChanged()
 
     val gemini: Flow<GeminiSettings> = appContext.dataStore.data
         .map { GeminiSettings.fromJson(it[KEY_GEMINI_JSON]) }
+        .distinctUntilChanged()
 
     val dndIndicator: Flow<DndIndicatorSettings> = appContext.dataStore.data
         .map { DndIndicatorSettings.fromJson(it[KEY_DND_INDICATOR_JSON]) }
+        .distinctUntilChanged()
 
     val cameraLight: Flow<CameraLightSettings> = appContext.dataStore.data
         .map { CameraLightSettings.fromJson(it[KEY_CAMERA_LIGHT_JSON]) }
+        .distinctUntilChanged()
 
     val channelOrder: Flow<List<LightChannel>> = appContext.dataStore.data
         .map(::readChannelOrder)
@@ -282,14 +309,16 @@ class AppStore private constructor(private val appContext: Context) {
                 ?: PauseFeature.ALL,
             duration = PauseDuration.fromId(prefs[KEY_PAUSE_LAST_DURATION])
         )
-    }
+    }.distinctUntilChanged()
 
     /**
      * Every Home-screen-relevant setting in one snapshot, rebuilt whenever any of them
      * change. Replaces per-field flows for values that only ever change and get read
      * together (call/notification rules and their styling).
      */
-    val settingsFlow: Flow<SettingsSnapshot> = appContext.dataStore.data.map(::buildSnapshot)
+    val settingsFlow: Flow<SettingsSnapshot> = appContext.dataStore.data
+        .map(::buildSnapshot)
+        .distinctUntilChanged()
 
     // --- Preferences Updaters ---
 

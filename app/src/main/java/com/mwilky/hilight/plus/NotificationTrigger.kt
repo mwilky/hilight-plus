@@ -68,7 +68,7 @@ class NotificationTrigger : NotificationListenerService() {
             }
         }
         scope.launch {
-            applicationContext.dataStore.data.collect {
+            AppStore.get(applicationContext).settingsFlow.collect {
                 enqueue(ListenerEvent.SettingsChanged)
             }
         }
