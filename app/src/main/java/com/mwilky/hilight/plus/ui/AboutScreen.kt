@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.BuildConfig
+import com.mwilky.hilight.plus.DebugLog
+import com.mwilky.hilight.plus.DebugLogStore
 import com.mwilky.hilight.plus.NativeHiLightDetector
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.ReviewPrompt

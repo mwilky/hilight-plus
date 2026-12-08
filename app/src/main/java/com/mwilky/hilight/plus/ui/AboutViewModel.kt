@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.DebugLog
+import com.mwilky.hilight.plus.DebugLogStore
 import com.mwilky.hilight.plus.DebugReport
 import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.Licensing
@@ -38,7 +39,7 @@ class AboutViewModel(application: Application) : AndroidViewModel(application) {
     val connectionMethod: StateFlow<DaemonBridge.Method> get() = controller.daemon.method
     val connectionError: StateFlow<String?> get() = controller.daemon.lastError
     val licenseStatus: StateFlow<Licensing.Status> get() = controller.licensing.status
-    val logLines: StateFlow<List<String>> get() = controller.debugLog.lines
+    val logLines: StateFlow<List<DebugLogStore.Line>> get() = controller.debugLog.lines
 
     private val _adbTimeoutDisabled = MutableStateFlow(true)
     val adbTimeoutDisabled: StateFlow<Boolean> = _adbTimeoutDisabled.asStateFlow()
