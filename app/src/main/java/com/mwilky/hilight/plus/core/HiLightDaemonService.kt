@@ -20,8 +20,6 @@ import com.mwilky.hilight.plus.SplitLook
 import com.mwilky.hilight.plus.DEFAULT_SPEED
 import com.mwilky.hilight.plus.clampSpeed
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
@@ -41,6 +39,9 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
 
     private val engine = LightEngine()
     private val geminiWatcher = GeminiWatcher { engine.setGeminiState(it) }
+
+    private val stateLock = Any()
+    private val logSinkLock = Any()
 
     // The last Gemini config the app sent, so a change of entitlement can apply it again.
     private var geminiEnabled = false
@@ -437,20 +438,10 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
      * reboot and restart this daemon without asking the user to do anything.
      */
     override fun grantWriteSecureSettings(): Boolean {
-        val granted = try {
-            val process = Runtime.getRuntime().exec(
-                arrayOf("pm", "grant", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS")
-            )
-            if (process.waitFor(5, TimeUnit.SECONDS)) {
-                process.exitValue() == 0
-            } else {
-                process.destroyForcibly()
-                false
-            }
-        } catch (t: Throwable) {
-            DebugLog.e(TAG, "pm grant failed: ${t.message}", t)
-            false
-        }
+        val granted = execWithTimeout(
+            arrayOf("pm", "grant", BuildConfig.APPLICATION_ID, "android.permission.WRITE_SECURE_SETTINGS"),
+            timeoutSeconds = 5L
+        )?.first == 0
         DebugLog.i(TAG, "grantWriteSecureSettings: $granted")
         return granted
     }
@@ -461,23 +452,9 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
      * that has never been written returns the literal "null".
      */
     private fun runSettings(vararg args: String): String? {
-        var process: java.lang.Process? = null
-        return try {
-            process = Runtime.getRuntime().exec(arrayOf("settings", *args))
-            val output = BufferedReader(InputStreamReader(process.inputStream)).use { it.readLine()?.trim() }
-            runCatching { process.errorStream.close() }
-            val finished = process.waitFor(2, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroyForcibly()
-                return null
-            }
-            if (process.exitValue() != 0) null else output.orEmpty()
-        } catch (t: Throwable) {
-            DebugLog.e(TAG, "settings ${args.joinToString(" ")} failed: ${t.message}", t)
-            null
-        } finally {
-            process?.destroy()
-        }
+        val (exitCode, output) = execWithTimeout(arrayOf("settings", *args), timeoutSeconds = 2L) ?: return null
+        if (exitCode != 0) return null
+        return output.lineSequence().firstOrNull()?.trim().orEmpty()
     }
 
     /**
@@ -485,18 +462,38 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
      * diagnostics only: nothing here should depend on the exact output format.
      */
     private fun runCommand(vararg args: String): String? {
+        val (_, output) = execWithTimeout(arrayOf(*args), timeoutSeconds = 2L) ?: return null
+        return output.trimEnd()
+    }
+
+    /**
+     * Runs [command] with merged stderr and a bounded [timeoutSeconds] wait, draining output on a
+     * daemon thread so a hanging child process still hits its timeout instead of blocking forever.
+     */
+    private fun execWithTimeout(command: Array<String>, timeoutSeconds: Long): Pair<Int, String>? {
         var process: java.lang.Process? = null
         return try {
-            process = Runtime.getRuntime().exec(arrayOf(*args))
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            runCatching { process.errorStream.close() }
-            if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
+            val started = ProcessBuilder(*command)
+                .redirectErrorStream(true)
+                .start()
+            process = started
+            var output = ""
+            val reader = Thread({
+                output = runCatching { started.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+            }, "HiLightPlus-Exec").apply {
+                isDaemon = true
+                start()
+            }
+            if (!started.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                started.destroyForcibly()
+                reader.join(500)
+                DebugLog.w(TAG, "${command.joinToString(" ")} timed out after ${timeoutSeconds}s")
                 return null
             }
-            output.trimEnd()
+            reader.join(500)
+            started.exitValue() to output
         } catch (t: Throwable) {
-            DebugLog.w(TAG, "${args.joinToString(" ")} failed: ${t.message}")
+            DebugLog.w(TAG, "${command.joinToString(" ")} failed: ${t.message}")
             null
         } finally {
             process?.destroy()
@@ -545,17 +542,20 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
      * channel stays open so the paywall can still demo the lights.
      */
     override fun setEntitled(entitled: Boolean) {
-        if (this.entitled == entitled) return
-        this.entitled = entitled
-        DebugLog.i(TAG, "setEntitled: $entitled")
-        if (!entitled) {
-            engine.stopIncomingCall()
-            engine.stopInCall()
-            engine.stopRecordingLight()
-            engine.clearAlert()
+        synchronized(stateLock) {
+            if (this.entitled == entitled) return
+            this.entitled = entitled
+            DebugLog.i(TAG, "setEntitled: $entitled")
+            if (!entitled) {
+                engine.stopIncomingCall()
+                engine.stopInCall()
+                engine.stopRecordingLight()
+                engine.clearAlert()
+                engine.clearCountdown()
+            }
+            applyGeminiLocked()
+            applyDndIndicatorLocked()
         }
-        applyGemini()
-        applyDndIndicator()
     }
 
     override fun setDndIndicatorConfig(enabled: Boolean, configJson: String?) {
@@ -564,7 +564,7 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
             null
         }
         val pattern = config?.optString("pattern").orEmpty()
-        dndIndicator = if (!enabled || config == null || pattern.isEmpty()) {
+        val parsed = if (!enabled || config == null || pattern.isEmpty()) {
             null
         } else {
             LightEngine.DndIndicatorSpec(
@@ -583,10 +583,13 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
                 quietEndOverride = config.optInt("quietEnd", -1).takeIf { it >= 0 }
             )
         }
-        applyDndIndicator()
+        synchronized(stateLock) {
+            dndIndicator = parsed
+            applyDndIndicatorLocked()
+        }
     }
 
-    private fun applyDndIndicator() {
+    private fun applyDndIndicatorLocked() {
         engine.setDndIndicatorConfig(dndIndicator?.takeIf { entitled })
     }
 
@@ -595,8 +598,7 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
             DebugLog.w(TAG, "Bad Gemini config: ${it.message}")
             JSONObject()
         }
-        geminiEnabled = enabled
-        geminiLooks = buildMap {
+        val looks = buildMap {
             for (state in GeminiState.entries) {
                 val look = states.optJSONObject(state.id) ?: continue
                 val pattern = look.optString("pattern")
@@ -618,11 +620,15 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
                 )
             }
         }
-        applyGemini()
+        synchronized(stateLock) {
+            geminiEnabled = enabled
+            geminiLooks = looks
+            applyGeminiLocked()
+        }
     }
 
     /** Watches Gemini only while the feature is on and paid for, with at least one state lit. */
-    private fun applyGemini() {
+    private fun applyGeminiLocked() {
         val on = geminiEnabled && entitled && geminiLooks.isNotEmpty()
         engine.setGeminiConfig(on, geminiLooks)
         geminiWatcher.setEnabled(on)
@@ -633,25 +639,27 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
      * app registered. A newer sink (the app reconnected) replaces the old one.
      */
     override fun setLogSink(sink: ILogSink?) {
-        logSink?.let { DebugLog.detach(it) }
-        logSink = null
-        if (sink == null) return
-        // Every connect sends a sink, so this follows the app across process restarts.
-        if (Binder.getCallingUid() == appUid) {
-            val pid = Binder.getCallingPid()
-            freezerWatch.execute { keepAppUnfrozen(pid) }
-        }
-        val forwarder = object : DebugLog.Sink {
-            override fun write(line: String) {
-                try {
-                    sink.onLog(line)
-                } catch (_: RemoteException) {
-                    DebugLog.detach(this)
+        val pidToUnfreeze = if (sink != null && Binder.getCallingUid() == appUid) Binder.getCallingPid() else null
+        synchronized(logSinkLock) {
+            logSink?.let { DebugLog.detach(it) }
+            logSink = null
+            if (sink == null) return
+            val forwarder = object : DebugLog.Sink {
+                override fun write(line: String) {
+                    try {
+                        sink.onLog(line)
+                    } catch (_: RemoteException) {
+                        DebugLog.detach(this)
+                    }
                 }
             }
+            logSink = forwarder
+            DebugLog.attach(forwarder)
         }
-        logSink = forwarder
-        DebugLog.attach(forwarder)
+        // Every connect sends a sink, so this follows the app across process restarts.
+        if (pidToUnfreeze != null) {
+            freezerWatch.execute { keepAppUnfrozen(pidToUnfreeze) }
+        }
     }
 
     /**
