@@ -160,17 +160,18 @@ class LightController private constructor(private val app: Application) {
         }
 
         daemon.onAvailabilityChanged = {
-            daemon.setDeviceFaceDown(DeviceOrientationDetector.lastKnownFaceDown)
-            daemon.setInPocket(PocketDetector.inPocket)
-            daemon.setDndActive(lastDndActive)
-            daemon.setRearCameraActive(rearCamera.inUse)
-            // A fresh daemon has no recording light; this sends it again if one should show.
-            scope.launch {
-                recordingLightOn = false
-                syncRecordingLight()
+            if (daemon.state.value == DaemonBridge.State.CONNECTED) {
+                daemon.setDeviceFaceDown(DeviceOrientationDetector.lastKnownFaceDown)
+                daemon.setInPocket(PocketDetector.inPocket)
+                daemon.setDndActive(lastDndActive)
+                daemon.setRearCameraActive(rearCamera.inUse)
+                // A fresh daemon has no recording light; this sends it again if one should show.
+                scope.launch {
+                    recordingLightOn = false
+                    syncRecordingLight()
+                }
+                scope.launch { pushLiveConditions() }
             }
-            NativeHiLightDetector.check(app)
-            scope.launch { pushLiveConditions() }
         }
 
         scope.launch {
@@ -532,25 +533,26 @@ class LightController private constructor(private val app: Application) {
     }
 
     private suspend fun pushLiveConditions() {
+        val snapshot = store.snapshot()
         daemon.setDndActive(lastDndActive)
-        daemon.setDndSuppressEnabled(store.suppressDuringDnd.first())
-        daemon.setCameraHoldEnabled(store.cameraHold.first())
-        daemon.setSplitRing(store.multiAlertMode.first() == MultiAlertMode.SPLIT)
-        daemon.setSplitAnimation(store.splitAnimation.first())
-        daemon.setSplitLook(store.splitLook.first())
-        daemon.setSplitSpeed(store.splitSpeed.first())
-        daemon.setSplitAnnounceNew(store.splitAnnounceNew.first())
-        daemon.setChannelOrder(store.channelOrder.first())
+        daemon.setDndSuppressEnabled(snapshot.suppressDuringDnd)
+        daemon.setCameraHoldEnabled(snapshot.cameraHold)
+        daemon.setSplitRing(snapshot.multiAlertMode == MultiAlertMode.SPLIT)
+        daemon.setSplitAnimation(snapshot.splitAnimation)
+        daemon.setSplitLook(snapshot.splitLook)
+        daemon.setSplitSpeed(snapshot.splitSpeed)
+        daemon.setSplitAnnounceNew(snapshot.splitAnnounceNew)
+        daemon.setChannelOrder(snapshot.channelOrder)
         pushQuietHours(
-            store.quietHoursEnabled.first(),
-            QuietWindow(store.quietHoursStartMinutes.first(), store.quietHoursEndMinutes.first()),
-            store.quietHoursSchedule.first()
+            snapshot.quietHoursEnabled,
+            QuietWindow(snapshot.quietHoursStartMinutes, snapshot.quietHoursEndMinutes),
+            snapshot.quietHoursSchedule
         )
         daemon.setPause(store.pause.first())
         pushBatteryConfig(
-            store.battery.first(),
+            snapshot.battery,
             licensing.isEntitled.value,
-            store.isOnlyWhenFaceDown.first()
+            snapshot.isOnlyWhenFaceDown
         )
         daemon.setBatteryState(lastBatteryLevel, lastBatteryCharging, lastBatteryFull)
     }

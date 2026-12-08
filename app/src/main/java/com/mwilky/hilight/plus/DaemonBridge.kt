@@ -107,8 +107,10 @@ class DaemonBridge private constructor(private val app: Application) {
 
     val wireless = WirelessAdb.get(app)
 
+    @Volatile
     private var service: IHiLightService? = null
-    private var lastError: String? = null
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
     private var manuallyDisconnected = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var connectTimeoutJob: Job? = null
@@ -192,8 +194,8 @@ class DaemonBridge private constructor(private val app: Application) {
             DebugLog.e("HiLightPlus", "onNullBinding")
             if (_method.value != Method.SHIZUKU) return
             service = null
+            _lastError.value = "UserService returned null binding"
             _state.value = State.FAILED
-            lastError = "UserService returned null binding"
         }
     }
 
@@ -363,8 +365,8 @@ class DaemonBridge private constructor(private val app: Application) {
             return
         }
         if (Shizuku.isPreV11()) {
+            _lastError.value = "Shizuku is too old; v11 or newer is required"
             _state.value = State.FAILED
-            lastError = "Shizuku is too old; v11 or newer is required"
             DebugLog.i("HiLightPlus", "Shizuku version too old")
             return
         }
@@ -458,8 +460,9 @@ class DaemonBridge private constructor(private val app: Application) {
             WirelessAdb.StartResult.Started -> {
                 val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { state.first { it == State.CONNECTED } }
                 if (connected == null) {
-                    lastError = "The lights service started but didn't answer"
-                    DebugLog.e("HiLightPlus", lastError!!)
+                    val message = "The lights service started but didn't answer"
+                    _lastError.value = message
+                    DebugLog.e("HiLightPlus", message)
                     _state.value = State.FAILED
                 }
             }
@@ -477,7 +480,7 @@ class DaemonBridge private constructor(private val app: Application) {
                 if (isShizukuInstalled()) refresh()
             }
             is WirelessAdb.StartResult.Failed -> {
-                lastError = result.message
+                _lastError.value = result.message
                 DebugLog.e("HiLightPlus", "Built-in start failed: ${result.message}")
                 _state.value = State.FAILED
                 retryBuiltInLater()
@@ -671,8 +674,15 @@ class DaemonBridge private constructor(private val app: Application) {
             // Kept the daemon that was already running: tidy up as a fresh connection would.
             service?.let { afterConnect(it, Method.BUILT_IN) }
         }
-        return withTimeoutOrNull(SWITCH_TIMEOUT_MS) { state.first { it == State.CONNECTED } } != null &&
-            _method.value == Method.BUILT_IN
+        val reached = withTimeoutOrNull(SWITCH_TIMEOUT_MS) {
+            state.first {
+                it != State.CONNECTING &&
+                    it != State.TURNING_ON_WIRELESS_DEBUGGING &&
+                    it != State.WAITING_FOR_WIRELESS_DEBUGGING &&
+                    it != State.ASKING_TO_ALLOW_NETWORK
+            }
+        }
+        return reached == State.CONNECTED && _method.value == Method.BUILT_IN
     }
 
     // --- Shared ---
@@ -681,8 +691,8 @@ class DaemonBridge private constructor(private val app: Application) {
     private fun attach(binder: IBinder?, via: Method): Boolean {
         if (binder == null || !binder.pingBinder()) {
             service = null
+            _lastError.value = "Received null/dead binder from the lights service"
             _state.value = State.FAILED
-            lastError = "Received null/dead binder from the lights service"
             DebugLog.e("HiLightPlus", "Binder ping failed")
             return false
         }
@@ -690,8 +700,8 @@ class DaemonBridge private constructor(private val app: Application) {
         val count = runCatching { bound.getLedCount() }.getOrNull() ?: 0
         if (count <= 0) {
             service = null
+            _lastError.value = "Lights backend unavailable"
             _state.value = State.FAILED
-            lastError = "Lights backend unavailable"
             DebugLog.e("HiLightPlus", "Binder connected but no LEDs")
             return false
         }
@@ -700,9 +710,9 @@ class DaemonBridge private constructor(private val app: Application) {
         builtInFailures = 0
         builtInJob?.cancel()
         reconnectJob?.cancel()
+        _lastError.value = null
         _state.value = State.CONNECTED
         SetupNotifier.cancelNetworkApproval(app)
-        lastError = null
         runCatching { bound.setLogSink(logSink) }
         DebugLog.i("HiLightPlus", "Connected to HiLightDaemonService via $via ($count LEDs)")
         // Fresh daemon process, or a reconnect after one died: replay whatever battery
@@ -853,8 +863,8 @@ class DaemonBridge private constructor(private val app: Application) {
             delay(CONNECT_TIMEOUT_MS)
             if (_state.value == State.CONNECTING && _method.value == Method.SHIZUKU) {
                 service = null
+                _lastError.value = "Connection timed out"
                 _state.value = State.FAILED
-                lastError = "Connection timed out"
                 DebugLog.e("HiLightPlus", "bind() timed out")
             }
         }
@@ -862,8 +872,8 @@ class DaemonBridge private constructor(private val app: Application) {
         runCatching { Shizuku.bindUserService(args, connection) }
             .onFailure {
                 connectTimeoutJob?.cancel()
+                _lastError.value = it.message
                 _state.value = State.FAILED
-                lastError = it.message
                 DebugLog.e("HiLightPlus", "bindUserService failed: ${it.message}", it)
             }
     }
@@ -893,11 +903,14 @@ class DaemonBridge private constructor(private val app: Application) {
         DebugLog.e("HiLightPlus", "$op failed", error)
         if (manuallyDisconnected) return
         if (error is DeadObjectException || error.cause is DeadObjectException || !isBinderAlive()) {
-            service = null
-            _state.value = if (_method.value == Method.BUILT_IN) State.CONNECTING else State.NOT_RUNNING
-            lastError = error.message
-            onAvailabilityChanged?.invoke()
-            scheduleReconnect()
+            scope.launch {
+                if (manuallyDisconnected || service == null) return@launch
+                service = null
+                _lastError.value = error.message
+                _state.value = if (_method.value == Method.BUILT_IN) State.CONNECTING else State.NOT_RUNNING
+                onAvailabilityChanged?.invoke()
+                scheduleReconnect()
+            }
         }
     }
 
@@ -940,7 +953,7 @@ class DaemonBridge private constructor(private val app: Application) {
         runCatching { block(s) }.onFailure { markDead(op, it) }
     }
 
-    fun errorText(): String? = lastError
+    fun errorText(): String? = _lastError.value
 
     /**
      * Restarts the daemon. Its process exiting makes the system drop every light session it held,
