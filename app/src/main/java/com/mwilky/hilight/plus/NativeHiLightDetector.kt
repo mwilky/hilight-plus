@@ -12,11 +12,13 @@ import android.os.Looper
 import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Native favourite-caller lighting read from Settings.Secure.
@@ -50,22 +52,17 @@ object NativeHiLightDetector {
     private const val FAVORITE_MESSAGES_SDK_FULL = 37 * 100_000 + 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val checkJob = AtomicReference<Job?>(null)
     private val _state = MutableStateFlow(StockHiLightState())
     val state: StateFlow<StockHiLightState> = _state.asStateFlow()
 
     private var observerRegistered = false
+    @Volatile
     private var appContext: Context? = null
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            super.onChange(selfChange, uri)
             DebugLog.d(TAG, "ContentObserver triggered with uri: $uri")
-            appContext?.let { check(it) }
-        }
-
-        override fun onChange(selfChange: Boolean) {
-            super.onChange(selfChange)
-            DebugLog.d(TAG, "ContentObserver triggered (selfChange=$selfChange)")
             appContext?.let { check(it) }
         }
     }
@@ -88,9 +85,10 @@ object NativeHiLightDetector {
             }
         }
 
-        scope.launch {
+        val job = scope.launch {
             _state.value = readFavoriteCalls(app)
         }
+        checkJob.getAndSet(job)?.cancel()
     }
 
     private fun readFavoriteCalls(app: Context): StockHiLightState {
