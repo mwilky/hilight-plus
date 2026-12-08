@@ -5,6 +5,7 @@ package com.mwilky.hilight.plus.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -181,6 +182,10 @@ fun OnboardingScreen(
         OnboardingStep.CONNECT -> connected
         OnboardingStep.STOCK_CONFLICT, OnboardingStep.PERMISSIONS -> isNextEnabled
         OnboardingStep.WELCOME, OnboardingStep.TRIAL -> false
+    }
+
+    BackHandler(enabled = currentStep.ordinal > 0) {
+        currentStep = OnboardingStep.entries[currentStep.ordinal - 1]
     }
 
     OnboardingScaffold(
