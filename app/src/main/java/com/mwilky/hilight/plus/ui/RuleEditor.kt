@@ -6,6 +6,8 @@
 
 package com.mwilky.hilight.plus.ui
 
+import android.os.SystemClock
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -88,6 +90,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,16 +117,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mwilky.hilight.plus.AppLightFor
 import com.mwilky.hilight.plus.DEFAULT_BRIGHTNESS
 import com.mwilky.hilight.plus.DEFAULT_SPEED
 import com.mwilky.hilight.plus.DndMode
 import com.mwilky.hilight.plus.FaceDownMode
-import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.PatternMode
 import com.mwilky.hilight.plus.QuietHoursMode
-import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.SeenChannel
 import com.mwilky.hilight.plus.TextMatch
@@ -222,7 +222,9 @@ fun CustomRuleDialog(
     initialColor: Long,
     initialPattern: PatternMode,
     renderer: PatternRenderer,
-    controller: LightController,
+    isConnected: Boolean,
+    onTestPattern: (PatternMode, Long, Long, Float, Float) -> Unit,
+    onCancelTestPattern: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (RuleEditorResult) -> Unit,
     initialFaceDown: FaceDownMode = FaceDownMode.INHERIT,
@@ -263,7 +265,9 @@ fun CustomRuleDialog(
             initialColor = initialColor,
             initialPattern = initialPattern,
             renderer = renderer,
-            controller = controller,
+            isConnected = isConnected,
+            onTestPattern = onTestPattern,
+            onCancelTestPattern = onCancelTestPattern,
             onDismiss = onDismiss,
             onSave = onSave,
             initialFaceDown = initialFaceDown,
@@ -295,7 +299,9 @@ private fun RuleEditorContent(
     initialColor: Long,
     initialPattern: PatternMode,
     renderer: PatternRenderer,
-    controller: LightController,
+    isConnected: Boolean,
+    onTestPattern: (PatternMode, Long, Long, Float, Float) -> Unit,
+    onCancelTestPattern: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (RuleEditorResult) -> Unit,
     initialFaceDown: FaceDownMode,
@@ -350,32 +356,46 @@ private fun RuleEditorContent(
     var editingQuietStart by rememberSaveable { mutableStateOf(false) }
     var editingQuietEnd by rememberSaveable { mutableStateOf(false) }
 
-    // One shared clock drives every ring preview in the editor.
+    // Pick up an asynchronously extracted icon color when auto-color is on.
+    LaunchedEffect(showAutoColorToggle, isAutoColor, autoExtractedColor) {
+        if (showAutoColorToggle && isAutoColor && autoExtractedColor != null) {
+            selectedColor = autoExtractedColor
+        }
+    }
+
+    // One shared monotonic clock drives every ring preview in the editor.
     var clockMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
-        val start = System.currentTimeMillis()
+        val start = SystemClock.uptimeMillis()
         while (isActive) {
-            clockMs = System.currentTimeMillis() - start
+            clockMs = SystemClock.uptimeMillis() - start
             delay(33)
         }
     }
 
     // Test-on-LEDs: previews the current pattern/color on the physical lights.
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     var isTesting by remember { mutableStateOf(false) }
+    val latestCancelTest by rememberUpdatedState(onCancelTestPattern)
+    // Switching to progress-only or losing the daemon connection stops an active test cleanly.
+    LaunchedEffect(progressOnly, isConnected) {
+        if (isTesting && (progressOnly || !isConnected)) {
+            isTesting = false
+            latestCancelTest()
+        }
+    }
     // A new pattern, colour, brightness or speed while a test plays restarts it with that look,
     // so it can be judged on the ring itself.
     LaunchedEffect(isTesting, selectedPattern, selectedColor, selectedBrightness, selectedSpeed) {
         if (!isTesting) return@LaunchedEffect
-        controller.testPattern(selectedPattern, selectedColor, TEST_DURATION_MS, selectedBrightness, selectedSpeed)
+        onTestPattern(selectedPattern, selectedColor, TEST_DURATION_MS, selectedBrightness, selectedSpeed)
         delay(TEST_DURATION_MS)
         isTesting = false
     }
     DisposableEffect(Unit) {
-        onDispose { controller.cancelTestPattern() }
+        onDispose { latestCancelTest() }
     }
     fun toggleTest() {
-        if (isTesting) controller.cancelTestPattern()
+        if (isTesting) latestCancelTest()
         isTesting = !isTesting
     }
 
@@ -442,7 +462,7 @@ private fun RuleEditorContent(
                     elapsedMs = clockMs,
                     renderer = renderer,
                     isTesting = isTesting,
-                    testEnabled = connectionState == DaemonBridge.State.CONNECTED,
+                    testEnabled = isConnected,
                     onToggleTest = ::toggleTest,
                     progressOnly = progressOnly,
                     alsoProgress = channels != null && lightFor == AppLightFor.BOTH
@@ -554,13 +574,22 @@ private fun RuleEditorContent(
                                 }
                                 ListItem(
                                     onClick = { setAutoColor(!isAutoColor) },
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    enabled = isColorEnabled,
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .semantics { role = Role.Switch },
                                     shapes = ListItemDefaults.shapes(),
                                     colors = ListItemDefaults.colors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                     ),
                                     supportingContent = { Text(stringResource(R.string.dialog_auto_color_desc)) },
-                                    trailingContent = { Switch(checked = isAutoColor, onCheckedChange = setAutoColor) }
+                                    trailingContent = {
+                                        Switch(
+                                            checked = isAutoColor,
+                                            onCheckedChange = null,
+                                            enabled = isColorEnabled
+                                        )
+                                    }
                                 ) {
                                     Text(stringResource(R.string.dialog_auto_color_title))
                                 }
@@ -1270,7 +1299,9 @@ private fun RuleEditorPreview() {
             initialColor = 0xFF4285F4,
             initialPattern = PatternMode.PULSE,
             renderer = PatternRenderer(),
-            controller = LightController.get(LocalContext.current),
+            isConnected = true,
+            onTestPattern = { _, _, _, _, _ -> },
+            onCancelTestPattern = {},
             onDismiss = {},
             onSave = {},
             initialFaceDown = FaceDownMode.INHERIT,
@@ -1305,7 +1336,9 @@ private fun TextRuleEditorPreview() {
             initialColor = 0xFFFF007F,
             initialPattern = PatternMode.BEACON,
             renderer = PatternRenderer(),
-            controller = LightController.get(LocalContext.current),
+            isConnected = true,
+            onTestPattern = { _, _, _, _, _ -> },
+            onCancelTestPattern = {},
             onDismiss = {},
             onSave = {},
             initialFaceDown = FaceDownMode.INHERIT,

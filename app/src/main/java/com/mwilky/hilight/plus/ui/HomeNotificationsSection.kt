@@ -601,6 +601,13 @@ private fun SplitTestButton(
     onCancel: () -> Unit
 ) {
     var isTesting by remember { mutableStateOf(false) }
+    val latestCancel by rememberUpdatedState(onCancel)
+    LaunchedEffect(enabled) {
+        if (!enabled && isTesting) {
+            isTesting = false
+            latestCancel()
+        }
+    }
     LaunchedEffect(isTesting, animation, look, speed) {
         if (!isTesting) return@LaunchedEffect
         // Slower than normal stretches it, so Rotate still makes a full turn.
@@ -612,13 +619,13 @@ private fun SplitTestButton(
     // Leaving the page or switching mode stops a test still playing, as closing the rule editor does.
     val testing by rememberUpdatedState(isTesting)
     DisposableEffect(Unit) {
-        onDispose { if (testing) onCancel() }
+        onDispose { if (testing) latestCancel() }
     }
     TestOnLedsButton(
         isTesting = isTesting,
         enabled = enabled,
         onClick = {
-            if (isTesting) onCancel()
+            if (isTesting) latestCancel()
             isTesting = !isTesting
         }
     )

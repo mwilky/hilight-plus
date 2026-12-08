@@ -297,7 +297,9 @@ fun HomeScreen(
             showWhenSection = false,
             patternGroups = PatternGroup.CAMERA_LIGHT,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringCameraLight = false },
             onSave = { result ->
                 viewModel.setCameraLight(
@@ -330,7 +332,9 @@ fun HomeScreen(
             showDndChoice = false,
             patternGroups = PatternGroup.DND_INDICATOR,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringDndIndicator = false },
             onSave = { result ->
                 viewModel.setDndIndicator(
@@ -366,7 +370,9 @@ fun HomeScreen(
             initialBrightness = look.brightness,
             initialSpeed = look.speed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { geminiStateBeingEdited = null },
             onSave = { result ->
                 viewModel.setGemini(
@@ -407,7 +413,9 @@ fun HomeScreen(
             initialBrightness = rule.brightness,
             initialSpeed = rule.speed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { callRuleBeingEdited = null },
             onSave = { result ->
                 viewModel.saveContactRule(
@@ -444,7 +452,9 @@ fun HomeScreen(
             initialBrightness = state.favouriteCallsBrightness,
             initialSpeed = state.favouriteCallsSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringFavouriteCalls = false },
             onSave = { result ->
                 viewModel.setFavouriteCallsStyle(
@@ -479,7 +489,9 @@ fun HomeScreen(
             initialBrightness = state.otherContactsBrightness,
             initialSpeed = state.otherContactsSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringOtherContacts = false },
             onSave = { result ->
                 viewModel.setOtherContactsStyle(
@@ -514,7 +526,9 @@ fun HomeScreen(
             initialBrightness = state.unknownNumbersBrightness,
             initialSpeed = state.unknownNumbersSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringUnknownNumbers = false },
             onSave = { result ->
                 viewModel.setUnknownNumbersStyle(
@@ -549,7 +563,9 @@ fun HomeScreen(
             initialBrightness = state.missedCallsBrightness,
             initialSpeed = state.missedCallsSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringMissedCalls = false },
             onSave = { result ->
                 viewModel.setMissedCallsStyle(
@@ -584,7 +600,9 @@ fun HomeScreen(
             initialBrightness = state.inCallBrightness,
             initialSpeed = state.inCallSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringInCall = false },
             onSave = { result ->
                 viewModel.setInCallStyle(
@@ -640,7 +658,9 @@ fun HomeScreen(
             initialBrightness = rule.brightness,
             initialSpeed = rule.speed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { msgRuleBeingEdited = null },
             onSave = { result ->
                 viewModel.saveMessageContactRule(
@@ -689,7 +709,9 @@ fun HomeScreen(
             initialExcludedChannels = rule.excludedChannelIds,
             initialLightFor = rule.lightFor,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { appRuleBeingEdited = null },
             onSave = { result ->
                 viewModel.saveAppRule(
@@ -735,7 +757,9 @@ fun HomeScreen(
             initialSpeed = rule.speed,
             initialTextMatch = rule.match,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { textRuleBeingEdited = null },
             onSave = { result ->
                 viewModel.saveTextRule(
@@ -773,7 +797,9 @@ fun HomeScreen(
             initialBrightness = state.favouriteNotifBrightness,
             initialSpeed = state.favouriteNotifSpeed,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringFavouriteNotif = false },
             onSave = { result ->
                 viewModel.setFavouriteNotifStyle(
@@ -811,7 +837,9 @@ fun HomeScreen(
             initialAutoColor = state.isDefaultNotifAutoColor,
             autoExtractedColor = null,
             renderer = renderer,
-            controller = controller,
+            isConnected = connectionState == DaemonBridge.State.CONNECTED,
+            onTestPattern = controller::testPattern,
+            onCancelTestPattern = controller::cancelTestPattern,
             onDismiss = { isConfiguringDefaultNotif = false },
             onSave = { result ->
                 viewModel.setDefaultNotifStyle(
