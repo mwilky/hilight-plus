@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -89,6 +88,7 @@ import com.mwilky.hilight.plus.TextMatch
 import com.mwilky.hilight.plus.TextMatchField
 import com.mwilky.hilight.plus.TextMatchType
 import com.mwilky.hilight.plus.TextNotificationRule
+import com.mwilky.hilight.plus.adb.SetupIntents
 import com.mwilky.hilight.plus.core.DeviceOrientationDetector
 import com.mwilky.hilight.plus.core.PatternRenderer
 import com.mwilky.hilight.plus.ui.diagnostics.MotionStalledCard
@@ -180,21 +180,6 @@ fun HomeScreen(
         }
     }
 
-    fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
-    fun openNotifSettings() {
-        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
     HomeContent(
         connectionState = connectionState,
         connectionMethod = connectionMethod,
@@ -213,8 +198,8 @@ fun HomeScreen(
         onOpenStockSettings = { NativeHiLightDetector.openHiLightSettings(context) },
         permissionState = permissionState,
         onRequestPhonePerms = requestCallPermissions,
-        onOpenAppSettings = { openAppSettings() },
-        onOpenNotifSettings = { openNotifSettings() },
+        onOpenAppSettings = { SetupIntents.open(context, SetupIntents.appSettings(context)) },
+        onOpenNotifSettings = { SetupIntents.open(context, SetupIntents.notificationListenerSettings()) },
         state = state,
         pause = pause,
         onResumePause = viewModel::endPause,
@@ -423,7 +408,7 @@ private fun HomeRuleEditorDialog(
     viewModel: HomeViewModel,
     renderer: PatternRenderer,
     isConnected: Boolean,
-    onTestPattern: (PatternMode, Long, Float, Float, Long) -> Unit,
+    onTestPattern: (PatternMode, Long, Long, Float, Float) -> Unit,
     onCancelTestPattern: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -432,11 +417,11 @@ private fun HomeRuleEditorDialog(
     val style: RuleStyle
     var showWhenSection = true
     var showDndChoice = true
-    var patternGroups = PatternGroup.DEFAULT
+    var patternGroups = PatternGroup.RULES
     var showAutoColorToggle = false
     var initialAutoColor = false
     var autoExtractedColor: Long? = null
-    var channels: List<com.mwilky.hilight.plus.SeenChannel> = emptyList()
+    var channels: List<com.mwilky.hilight.plus.SeenChannel>? = null
     var initialExcludedChannels: Set<String> = emptySet()
     var initialLightFor = AppLightFor.NOTIFICATIONS
     var initialTextMatch: TextMatch? = null
@@ -651,7 +636,7 @@ private fun HomeRuleEditorDialog(
         title = title,
         initialColor = style.color,
         initialPattern = style.pattern,
-        initialFaceDown = style.faceDownMode,
+        initialFaceDown = style.faceDown,
         initialDnd = style.dndMode,
         initialQuietHours = style.quietHoursMode,
         initialQuietStart = style.quietHoursStartMinutes,
@@ -823,6 +808,17 @@ fun HomeContent(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
+                val connection = ConnectionBannerState(
+                    state = connectionState,
+                    method = connectionMethod,
+                    error = connectionError,
+                    onDisconnect = onPauseConnection,
+                    onConnect = onResumeConnection,
+                    onRequestPermission = onRequestShizukuPermission,
+                    onOpenShizukuApp = onOpenShizukuApp,
+                    onRestartApp = onRestartApp,
+                    onSetUp = onSetUpConnection
+                )
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -830,15 +826,7 @@ fun HomeContent(
                 ) { page ->
                     when (page) {
                         0 -> HomeCallsPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             stockState = stockState,
                             onOpenStockSettings = onOpenStockSettings,
                             permissionState = permissionState,
@@ -864,15 +852,7 @@ fun HomeContent(
                             renderer = renderer
                         )
                         1 -> HomeNotifsPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             stockState = stockState,
                             onOpenStockSettings = onOpenStockSettings,
                             permissionState = permissionState,
@@ -908,15 +888,7 @@ fun HomeContent(
                             renderer = renderer
                         )
                         2 -> HomeBatteryPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             battery = state.battery,
                             globalQuietStartMinutes = state.quietHoursStartMinutes,
                             globalQuietEndMinutes = state.quietHoursEndMinutes,
@@ -924,15 +896,7 @@ fun HomeContent(
                             renderer = renderer
                         )
                         3 -> HomeGeminiPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             gemini = state.gemini,
                             stockState = stockState,
                             onOpenStockSettings = onOpenStockSettings,
@@ -941,30 +905,14 @@ fun HomeContent(
                             renderer = renderer
                         )
                         4 -> HomeDndPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             dnd = state.dndIndicator,
                             onDndChange = onDndChange,
                             onEditIndicator = onEditDndIndicator,
                             renderer = renderer
                         )
                         else -> HomeCameraPage(
-                            connectionState = connectionState,
-                            connectionMethod = connectionMethod,
-                            connectionError = connectionError,
-                            onPauseConnection = onPauseConnection,
-                            onResumeConnection = onResumeConnection,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenShizukuApp = onOpenShizukuApp,
-                            onRestartApp = onRestartApp,
-                            onSetUpConnection = onSetUpConnection,
+                            connection = connection,
                             camera = state.cameraLight,
                             onCameraChange = onCameraChange,
                             onEditLight = onEditCameraLight,

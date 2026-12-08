@@ -107,12 +107,9 @@ fun ExpressiveStatusCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(MaterialShapes.Cookie9Sided.toShape())
-                            .background(accentColor.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
+                    CookieIconBadge(
+                        containerColor = accentColor.copy(alpha = 0.18f),
+                        size = 46.dp
                     ) {
                         // A new icon (a tick, once a check passes) pops in with a little overshoot.
                         AnimatedContent(

@@ -28,13 +28,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Bedtime
@@ -121,6 +125,7 @@ import androidx.compose.ui.unit.dp
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 import com.mwilky.hilight.plus.DEFAULT_SPEED
+import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.DndMode
 import com.mwilky.hilight.plus.FaceDownMode
 import com.mwilky.hilight.plus.MAX_SPEED
@@ -132,11 +137,107 @@ import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.RuleSort
 import com.mwilky.hilight.plus.core.CountdownRing
 import com.mwilky.hilight.plus.core.PatternRenderer
+import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
 import java.text.DecimalFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** Connection banner state and callbacks shared across every Home pager tab. */
+data class ConnectionBannerState(
+    val state: DaemonBridge.State,
+    val method: DaemonBridge.Method,
+    val error: String?,
+    val onDisconnect: () -> Unit,
+    val onConnect: () -> Unit,
+    val onRequestPermission: () -> Unit,
+    val onOpenShizukuApp: () -> Unit,
+    val onRestartApp: () -> Unit,
+    val onSetUp: () -> Unit
+)
+
+/**
+ * Shared scrollable scaffold for Home pager tabs: optional [ConnectionStatusCard], optional
+ * diagnostic cards above or below [SectionHero], animated [SectionBody], and bottom breathing room.
+ */
+@Composable
+internal fun HomeSectionPage(
+    connection: ConnectionBannerState,
+    heroTitle: String,
+    heroStatusText: String,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    beforeHero: (@Composable ColumnScope.() -> Unit)? = null,
+    afterHero: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (connection.state != DaemonBridge.State.CONNECTED) {
+            ConnectionStatusCard(
+                connectionState = connection.state,
+                connectionMethod = connection.method,
+                connectionError = connection.error,
+                onDisconnect = connection.onDisconnect,
+                onConnect = connection.onConnect,
+                onRequestPermission = connection.onRequestPermission,
+                onOpenShizukuApp = connection.onOpenShizukuApp,
+                onRestartApp = connection.onRestartApp,
+                onSetUp = connection.onSetUp
+            )
+        }
+        beforeHero?.invoke(this)
+        SectionHero(
+            title = heroTitle,
+            statusText = heroStatusText,
+            checked = enabled,
+            onCheckedChange = onEnabledChange
+        )
+        afterHero?.invoke(this)
+        SectionBody(enabled = enabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** 9-sided Material 3 Expressive cookie badge container used across headers, cards, and steps. */
+@Composable
+internal fun CookieIconBadge(
+    containerColor: Color,
+    size: Dp = 48.dp,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(MaterialShapes.Cookie9Sided.toShape())
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/** Convenience [CookieIconBadge] displaying a single tinted [ImageVector]. */
+@Composable
+internal fun CookieIconBadge(
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    size: Dp = 48.dp,
+    iconSize: Dp = 24.dp
+) {
+    CookieIconBadge(containerColor = containerColor, size = size) {
+        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(iconSize))
+    }
+}
 
 /**
  * Large section header with the one prominent toggle for a whole feature (calls / notifications).
@@ -166,19 +267,11 @@ fun SectionHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(MaterialShapes.Cookie9Sided.toShape())
-                    .background(if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Lightbulb,
-                    contentDescription = null,
-                    tint = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            CookieIconBadge(
+                icon = Icons.Rounded.Lightbulb,
+                containerColor = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.headlineSmall)
                 Text(text = statusText, style = MaterialTheme.typography.bodyMedium)

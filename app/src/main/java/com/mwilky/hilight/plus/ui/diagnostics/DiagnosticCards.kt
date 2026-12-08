@@ -146,6 +146,14 @@ fun AdbTimeoutCard(timeoutDisabled: Boolean, onOpenSettings: () -> Unit, modifie
     )
 }
 
+private data class ConnectionCardSpec(
+    val subtitle: String,
+    val statusText: String,
+    // Waiting or working, not broken: a neutral colour rather than the error one.
+    val isQuiet: Boolean = false,
+    val action: (@Composable () -> Unit)? = null
+)
+
 /**
  * Ring access status for whichever way the daemon is started (built-in or Shizuku): connection
  * state, why it's not connected, and the one relevant action for that state.
@@ -164,60 +172,153 @@ fun ConnectionStatusCard(
 ) {
     val context = LocalContext.current
     val isConnected = connectionState == DaemonBridge.State.CONNECTED
-    // Waiting or working, not broken: a neutral colour rather than the error one.
-    val isQuiet = connectionState in setOf(
-        DaemonBridge.State.DISCONNECTED,
-        DaemonBridge.State.WAITING_FOR_WIFI,
-        DaemonBridge.State.CONNECTING,
-        DaemonBridge.State.TURNING_ON_WIRELESS_DEBUGGING,
-        DaemonBridge.State.WAITING_FOR_WIRELESS_DEBUGGING,
-        DaemonBridge.State.ASKING_TO_ALLOW_NETWORK
-    )
     val builtIn = connectionMethod == DaemonBridge.Method.BUILT_IN
 
+    val spec = when (connectionState) {
+        DaemonBridge.State.CONNECTED -> ConnectionCardSpec(
+            subtitle = stringResource(if (builtIn) R.string.connect_desc_connected else R.string.shizuku_desc_connected),
+            statusText = stringResource(R.string.shizuku_status_connected),
+            action = {
+                OutlinedButton(
+                    onClick = onDisconnect,
+                    modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    ButtonLabel(Icons.Rounded.PowerSettingsNew, stringResource(R.string.shizuku_btn_disconnect))
+                }
+            }
+        )
+        DaemonBridge.State.DISCONNECTED -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.shizuku_desc_disconnected),
+            statusText = stringResource(R.string.shizuku_status_disconnected_paused),
+            isQuiet = true,
+            action = {
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.PowerSettingsNew, stringResource(R.string.shizuku_btn_connect))
+                }
+            }
+        )
+        DaemonBridge.State.NEEDS_SETUP -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_needs_setup),
+            statusText = stringResource(R.string.connect_status_needs_setup),
+            action = {
+                Button(onClick = onSetUp, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.Link, stringResource(R.string.connect_btn_set_up))
+                }
+            }
+        )
+        DaemonBridge.State.NETWORK_NOT_ALLOWED -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_network_not_allowed),
+            statusText = stringResource(R.string.connect_status_network_not_allowed),
+            action = {
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.connect_btn_ask_again))
+                }
+            }
+        )
+        DaemonBridge.State.WIRELESS_DEBUGGING_OFF -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_wireless_off),
+            statusText = stringResource(R.string.connect_status_wireless_off),
+            action = {
+                Button(
+                    onClick = { SetupIntents.open(context, SetupIntents.developerOptions(context)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    ButtonLabel(Icons.AutoMirrored.Rounded.Launch, stringResource(R.string.connect_btn_wireless_off))
+                }
+            }
+        )
+        DaemonBridge.State.WAITING_FOR_WIFI -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_waiting_wifi),
+            statusText = stringResource(R.string.connect_status_waiting_wifi),
+            isQuiet = true,
+            action = {
+                OutlinedButton(
+                    onClick = { SetupIntents.open(context, SetupIntents.wifi(context)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    ButtonLabel(Icons.Rounded.Wifi, stringResource(R.string.connect_btn_wifi))
+                }
+            }
+        )
+        DaemonBridge.State.NEEDS_PERMISSION -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.shizuku_desc_needs_permission),
+            statusText = stringResource(R.string.shizuku_status_needs_permission),
+            action = {
+                Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.Key, stringResource(R.string.shizuku_btn_authorize))
+                }
+            }
+        )
+        DaemonBridge.State.NOT_RUNNING -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.shizuku_desc_not_running),
+            statusText = stringResource(R.string.shizuku_status_not_running),
+            action = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(onClick = onOpenShizukuApp, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
+                        ButtonLabel(Icons.AutoMirrored.Rounded.Launch, stringResource(R.string.shizuku_btn_open))
+                    }
+                    OutlinedButton(onClick = onRestartApp, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
+                        ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.shizuku_btn_restart_app))
+                    }
+                }
+            }
+        )
+        DaemonBridge.State.NOT_INSTALLED -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.shizuku_desc_not_installed),
+            statusText = stringResource(R.string.shizuku_status_not_installed),
+            action = {
+                Button(onClick = onOpenShizukuApp, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.Download, stringResource(R.string.shizuku_btn_install))
+                }
+            }
+        )
+        DaemonBridge.State.CONNECTING -> ConnectionCardSpec(
+            subtitle = stringResource(if (builtIn) R.string.connect_desc_connecting else R.string.shizuku_desc_connecting),
+            statusText = stringResource(R.string.shizuku_status_connecting),
+            isQuiet = true
+        )
+        DaemonBridge.State.TURNING_ON_WIRELESS_DEBUGGING -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_turning_on),
+            statusText = stringResource(R.string.shizuku_status_connecting),
+            isQuiet = true
+        )
+        DaemonBridge.State.WAITING_FOR_WIRELESS_DEBUGGING -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_waiting_wireless),
+            statusText = stringResource(R.string.shizuku_status_connecting),
+            isQuiet = true
+        )
+        DaemonBridge.State.ASKING_TO_ALLOW_NETWORK -> ConnectionCardSpec(
+            subtitle = stringResource(R.string.connect_desc_asking_network),
+            statusText = stringResource(R.string.connect_status_asking_network),
+            isQuiet = true
+        )
+        else -> ConnectionCardSpec(
+            subtitle = connectionError ?: stringResource(R.string.shizuku_status_disconnected),
+            statusText = stringResource(R.string.shizuku_status_disconnected),
+            action = {
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                    ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.shizuku_btn_retry))
+                }
+            }
+        )
+    }
+
     ExpressiveStatusCard(
-        title = if (builtIn) stringResource(R.string.connect_card_title) else stringResource(R.string.shizuku_card_title),
-        subtitle = when (connectionState) {
-            DaemonBridge.State.CONNECTED ->
-                if (builtIn) stringResource(R.string.connect_desc_connected) else stringResource(R.string.shizuku_desc_connected)
-            DaemonBridge.State.DISCONNECTED -> stringResource(R.string.shizuku_desc_disconnected)
-            DaemonBridge.State.NEEDS_SETUP -> stringResource(R.string.connect_desc_needs_setup)
-            DaemonBridge.State.NETWORK_NOT_ALLOWED -> stringResource(R.string.connect_desc_network_not_allowed)
-            DaemonBridge.State.WIRELESS_DEBUGGING_OFF -> stringResource(R.string.connect_desc_wireless_off)
-            DaemonBridge.State.WAITING_FOR_WIFI -> stringResource(R.string.connect_desc_waiting_wifi)
-            DaemonBridge.State.NEEDS_PERMISSION -> stringResource(R.string.shizuku_desc_needs_permission)
-            DaemonBridge.State.NOT_RUNNING -> stringResource(R.string.shizuku_desc_not_running)
-            DaemonBridge.State.NOT_INSTALLED -> stringResource(R.string.shizuku_desc_not_installed)
-            DaemonBridge.State.CONNECTING ->
-                if (builtIn) stringResource(R.string.connect_desc_connecting) else stringResource(R.string.shizuku_desc_connecting)
-            DaemonBridge.State.TURNING_ON_WIRELESS_DEBUGGING -> stringResource(R.string.connect_desc_turning_on)
-            DaemonBridge.State.WAITING_FOR_WIRELESS_DEBUGGING -> stringResource(R.string.connect_desc_waiting_wireless)
-            DaemonBridge.State.ASKING_TO_ALLOW_NETWORK -> stringResource(R.string.connect_desc_asking_network)
-            else -> connectionError ?: stringResource(R.string.shizuku_status_disconnected)
-        },
+        title = stringResource(if (builtIn) R.string.connect_card_title else R.string.shizuku_card_title),
+        subtitle = spec.subtitle,
         icon = if (isConnected) Icons.Rounded.VerifiedUser else Icons.Rounded.AdminPanelSettings,
-        statusText = when (connectionState) {
-            DaemonBridge.State.CONNECTED -> stringResource(R.string.shizuku_status_connected)
-            DaemonBridge.State.DISCONNECTED -> stringResource(R.string.shizuku_status_disconnected_paused)
-            DaemonBridge.State.CONNECTING,
-            DaemonBridge.State.TURNING_ON_WIRELESS_DEBUGGING,
-            DaemonBridge.State.WAITING_FOR_WIRELESS_DEBUGGING -> stringResource(R.string.shizuku_status_connecting)
-            DaemonBridge.State.ASKING_TO_ALLOW_NETWORK -> stringResource(R.string.connect_status_asking_network)
-            DaemonBridge.State.NEEDS_SETUP -> stringResource(R.string.connect_status_needs_setup)
-            DaemonBridge.State.NETWORK_NOT_ALLOWED -> stringResource(R.string.connect_status_network_not_allowed)
-            DaemonBridge.State.WIRELESS_DEBUGGING_OFF -> stringResource(R.string.connect_status_wireless_off)
-            DaemonBridge.State.WAITING_FOR_WIFI -> stringResource(R.string.connect_status_waiting_wifi)
-            DaemonBridge.State.NEEDS_PERMISSION -> stringResource(R.string.shizuku_status_needs_permission)
-            DaemonBridge.State.NOT_RUNNING -> stringResource(R.string.shizuku_status_not_running)
-            DaemonBridge.State.NOT_INSTALLED -> stringResource(R.string.shizuku_status_not_installed)
-            else -> stringResource(R.string.shizuku_status_disconnected)
-        },
-        accentColor = if (isConnected) {
-            MaterialTheme.colorScheme.primary
-        } else if (isQuiet) {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        } else {
-            MaterialTheme.colorScheme.error
+        statusText = spec.statusText,
+        accentColor = when {
+            isConnected -> MaterialTheme.colorScheme.primary
+            spec.isQuiet -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.error
         },
         containerColor = if (isConnected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -229,91 +330,7 @@ fun ConnectionStatusCard(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        bottomAction = when (connectionState) {
-            DaemonBridge.State.CONNECTING,
-            DaemonBridge.State.TURNING_ON_WIRELESS_DEBUGGING,
-            DaemonBridge.State.WAITING_FOR_WIRELESS_DEBUGGING,
-            DaemonBridge.State.ASKING_TO_ALLOW_NETWORK -> null
-            else -> {
-                {
-                    when (connectionState) {
-                        DaemonBridge.State.CONNECTED -> {
-                            OutlinedButton(
-                                onClick = onDisconnect,
-                                modifier = Modifier.fillMaxWidth(),
-                                shapes = ButtonDefaults.shapes(),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                )
-                            ) {
-                                ButtonLabel(Icons.Rounded.PowerSettingsNew, stringResource(R.string.shizuku_btn_disconnect))
-                            }
-                        }
-                        DaemonBridge.State.DISCONNECTED -> {
-                            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.PowerSettingsNew, stringResource(R.string.shizuku_btn_connect))
-                            }
-                        }
-                        DaemonBridge.State.NEEDS_SETUP -> {
-                            Button(onClick = onSetUp, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.Link, stringResource(R.string.connect_btn_set_up))
-                            }
-                        }
-                        DaemonBridge.State.NETWORK_NOT_ALLOWED -> {
-                            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.connect_btn_ask_again))
-                            }
-                        }
-                        DaemonBridge.State.WIRELESS_DEBUGGING_OFF -> {
-                            Button(
-                                onClick = { SetupIntents.open(context, SetupIntents.developerOptions(context)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shapes = ButtonDefaults.shapes()
-                            ) {
-                                ButtonLabel(Icons.AutoMirrored.Rounded.Launch, stringResource(R.string.connect_btn_wireless_off))
-                            }
-                        }
-                        DaemonBridge.State.WAITING_FOR_WIFI -> {
-                            OutlinedButton(
-                                onClick = { SetupIntents.open(context, SetupIntents.wifi(context)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shapes = ButtonDefaults.shapes()
-                            ) {
-                                ButtonLabel(Icons.Rounded.Wifi, stringResource(R.string.connect_btn_wifi))
-                            }
-                        }
-                        DaemonBridge.State.NEEDS_PERMISSION -> {
-                            Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.Key, stringResource(R.string.shizuku_btn_authorize))
-                            }
-                        }
-                        DaemonBridge.State.NOT_INSTALLED -> {
-                            Button(onClick = onOpenShizukuApp, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.Download, stringResource(R.string.shizuku_btn_install))
-                            }
-                        }
-                        DaemonBridge.State.NOT_RUNNING -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(onClick = onOpenShizukuApp, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
-                                    ButtonLabel(Icons.AutoMirrored.Rounded.Launch, stringResource(R.string.shizuku_btn_open))
-                                }
-                                OutlinedButton(onClick = onRestartApp, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) {
-                                    ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.shizuku_btn_restart_app))
-                                }
-                            }
-                        }
-                        else -> {
-                            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                                ButtonLabel(Icons.Rounded.Refresh, stringResource(R.string.shizuku_btn_retry))
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        bottomAction = spec.action
     )
 }
 

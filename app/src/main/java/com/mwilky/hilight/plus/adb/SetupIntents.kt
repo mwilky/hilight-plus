@@ -2,6 +2,7 @@ package com.mwilky.hilight.plus.adb
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 
@@ -27,6 +28,15 @@ object SetupIntents {
 
     fun wifi(context: Context): Intent =
         Intent(Settings.Panel.ACTION_WIFI).addFlags(flags(context))
+
+    fun appSettings(context: Context): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+
+    fun notificationListenerSettings(): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun forStep(context: Context, step: SetupStep): Intent? = when (step) {
         SetupStep.DEV_OPTIONS -> aboutPhone(context)

@@ -7,15 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
@@ -44,9 +40,7 @@ import com.mwilky.hilight.plus.FaceDownMode
 import com.mwilky.hilight.plus.LowBatteryPattern
 import com.mwilky.hilight.plus.QuietHoursMode
 import com.mwilky.hilight.plus.R
-import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.core.PatternRenderer
-import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
@@ -61,15 +55,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun HomeBatteryPage(
-    connectionState: DaemonBridge.State,
-    connectionMethod: DaemonBridge.Method,
-    connectionError: String?,
-    onPauseConnection: () -> Unit,
-    onResumeConnection: () -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onOpenShizukuApp: () -> Unit,
-    onRestartApp: () -> Unit,
-    onSetUpConnection: () -> Unit,
+    connection: ConnectionBannerState,
     battery: BatterySettings,
     globalQuietStartMinutes: Int,
     globalQuietEndMinutes: Int,
@@ -82,64 +68,37 @@ fun HomeBatteryPage(
     val quietStart = battery.quietHoursStartMinutes ?: globalQuietStartMinutes
     val quietEnd = battery.quietHoursEndMinutes ?: globalQuietEndMinutes
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    HomeSectionPage(
+        connection = connection,
+        heroTitle = stringResource(R.string.hero_battery_title),
+        heroStatusText = if (battery.enabled) {
+            stringResource(R.string.hero_status_battery_on)
+        } else {
+            stringResource(R.string.hero_status_off)
+        },
+        enabled = battery.enabled,
+        onEnabledChange = { onBatteryChange(battery.copy(enabled = it)) }
     ) {
-        if (connectionState != DaemonBridge.State.CONNECTED) {
-            ConnectionStatusCard(
-                connectionState = connectionState,
-                connectionMethod = connectionMethod,
-                connectionError = connectionError,
-                onDisconnect = onPauseConnection,
-                onConnect = onResumeConnection,
-                onRequestPermission = onRequestShizukuPermission,
-                onOpenShizukuApp = onOpenShizukuApp,
-                onRestartApp = onRestartApp,
-                onSetUp = onSetUpConnection
-            )
-        }
+        BatteryPreviewCard(battery = battery, renderer = renderer)
 
-        SectionHero(
-            title = stringResource(R.string.hero_battery_title),
-            statusText = if (battery.enabled) {
-                stringResource(R.string.hero_status_battery_on)
-            } else {
-                stringResource(R.string.hero_status_off)
-            },
-            checked = battery.enabled,
-            onCheckedChange = { onBatteryChange(battery.copy(enabled = it)) }
+        RuleGroupHeader(stringResource(R.string.battery_group_charging))
+        ChargingGroup(battery = battery, onBatteryChange = onBatteryChange, renderer = renderer)
+
+        RuleGroupHeader(stringResource(R.string.battery_group_low))
+        LowBatteryGroup(battery = battery, onBatteryChange = onBatteryChange, renderer = renderer)
+
+        RuleGroupHeader(stringResource(R.string.dialog_section_look))
+        LookGroup(battery = battery, onBatteryChange = onBatteryChange)
+
+        RuleGroupHeader(stringResource(R.string.dialog_section_when))
+        WhenGroup(
+            battery = battery,
+            quietStart = quietStart,
+            quietEnd = quietEnd,
+            onEditQuietStart = { editingQuietStart = true },
+            onEditQuietEnd = { editingQuietEnd = true },
+            onBatteryChange = onBatteryChange
         )
-
-        SectionBody(enabled = battery.enabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                BatteryPreviewCard(battery = battery, renderer = renderer)
-
-                RuleGroupHeader(stringResource(R.string.battery_group_charging))
-                ChargingGroup(battery = battery, onBatteryChange = onBatteryChange, renderer = renderer)
-
-                RuleGroupHeader(stringResource(R.string.battery_group_low))
-                LowBatteryGroup(battery = battery, onBatteryChange = onBatteryChange, renderer = renderer)
-
-                RuleGroupHeader(stringResource(R.string.dialog_section_look))
-                LookGroup(battery = battery, onBatteryChange = onBatteryChange)
-
-                RuleGroupHeader(stringResource(R.string.dialog_section_when))
-                WhenGroup(
-                    battery = battery,
-                    quietStart = quietStart,
-                    quietEnd = quietEnd,
-                    onEditQuietStart = { editingQuietStart = true },
-                    onEditQuietEnd = { editingQuietEnd = true },
-                    onBatteryChange = onBatteryChange
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
     }
 
     if (editingQuietStart) {

@@ -367,13 +367,7 @@ private fun ChecklistRow(
     Column {
         ListItem(
             leadingContent = {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
-                        .background(container),
-                    contentAlignment = Alignment.Center
-                ) {
+                CookieIconBadge(containerColor = container, size = 44.dp) {
                     if (status == RowStatus.DONE) {
                         Icon(Icons.Rounded.Check, contentDescription = null, tint = content)
                     } else {

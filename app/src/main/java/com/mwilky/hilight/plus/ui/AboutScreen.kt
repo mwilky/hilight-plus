@@ -2,9 +2,6 @@
 
 package com.mwilky.hilight.plus.ui
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import android.widget.Toast
@@ -94,21 +91,6 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
 
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
-
-    fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
-    fun openNotifSettings() {
-        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
 
     // Hidden LED index walk: ten quick taps on the title card light LEDs 0..7 in turn.
     var titleTaps by remember { mutableIntStateOf(0) }
@@ -222,8 +204,8 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
         permissionState = permissionState,
         onOpenSettings = { NativeHiLightDetector.openHiLightSettings(context) },
         onRequestPhonePerms = requestCallPermissions,
-        onOpenNotifSettings = { openNotifSettings() },
-        onOpenAppSettings = { openAppSettings() },
+        onOpenNotifSettings = { SetupIntents.open(context, SetupIntents.notificationListenerSettings()) },
+        onOpenAppSettings = { SetupIntents.open(context, SetupIntents.appSettings(context)) },
         logLines = logLines,
         isSharingLog = isSharingLog,
         onShareLog = {
@@ -373,19 +355,11 @@ fun AboutContent(
                         onClick = onTitleCardTap
                     ),
                     leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(MaterialShapes.Cookie9Sided.toShape())
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.Lightbulb,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+                        CookieIconBadge(
+                            icon = Icons.Rounded.Lightbulb,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     },
                     supportingContent = {
                         Column {
@@ -411,19 +385,11 @@ fun AboutContent(
                         .clip(MaterialTheme.shapes.extraLarge)
                         .clickable(onClick = onRate),
                     leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(MaterialShapes.Cookie9Sided.toShape())
-                                .background(MaterialTheme.colorScheme.tertiaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
+                        CookieIconBadge(
+                            icon = Icons.Rounded.Star,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
                     },
                     supportingContent = { Text(stringResource(R.string.about_rate_desc)) },
                     trailingContent = {
@@ -460,19 +426,11 @@ fun AboutContent(
                             .clip(MaterialTheme.shapes.extraLarge)
                             .clickable(onClick = onSetUpConnection),
                         leadingContent = {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(MaterialShapes.Cookie9Sided.toShape())
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Link,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
+                            CookieIconBadge(
+                                icon = Icons.Rounded.Link,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
                         },
                         supportingContent = { Text(stringResource(R.string.about_switch_builtin_desc)) },
                         trailingContent = {

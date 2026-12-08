@@ -11,12 +11,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.automirrored.rounded.PhoneCallback
@@ -26,34 +20,22 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.mwilky.hilight.plus.ContactRule
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.RuleSort
 import com.mwilky.hilight.plus.SettingsSnapshot
-import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.StockHiLightState
 import com.mwilky.hilight.plus.core.PatternRenderer
 import com.mwilky.hilight.plus.ui.diagnostics.CallPermissionsCard
 import com.mwilky.hilight.plus.ui.diagnostics.PermissionState
-import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
 import com.mwilky.hilight.plus.ui.diagnostics.StockConflictCard
 
 @Composable
 fun HomeCallsPage(
-    connectionState: DaemonBridge.State,
-    connectionMethod: DaemonBridge.Method,
-    connectionError: String?,
-    onPauseConnection: () -> Unit,
-    onResumeConnection: () -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onOpenShizukuApp: () -> Unit,
-    onRestartApp: () -> Unit,
-    onSetUpConnection: () -> Unit,
+    connection: ConnectionBannerState,
     stockState: StockHiLightState,
     onOpenStockSettings: () -> Unit,
     permissionState: PermissionState,
@@ -81,46 +63,25 @@ fun HomeCallsPage(
     val rules = remember(state.contactRules, state.callRuleSort) {
         state.callRuleSort.sorted(state.contactRules, ContactRule::name)
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    HomeSectionPage(
+        connection = connection,
+        heroTitle = stringResource(R.string.hero_calls_title),
+        heroStatusText = heroStatusText(enabled = state.isCallLightsEnabled, ruleCount = rules.size),
+        enabled = state.isCallLightsEnabled,
+        onEnabledChange = onToggleCallLights,
+        beforeHero = {
+            if (stockState.known && stockState.favoriteCallsActive) {
+                StockConflictCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
+            }
+            if (!permissionState.hasContactsPermission) {
+                CallPermissionsCard(
+                    state = permissionState,
+                    onRequestPermissions = onRequestPhonePerms,
+                    onOpenAppSettings = onOpenAppSettings
+                )
+            }
+        }
     ) {
-        if (connectionState != DaemonBridge.State.CONNECTED) {
-            ConnectionStatusCard(
-                connectionState = connectionState,
-                connectionMethod = connectionMethod,
-                connectionError = connectionError,
-                onDisconnect = onPauseConnection,
-                onConnect = onResumeConnection,
-                onRequestPermission = onRequestShizukuPermission,
-                onOpenShizukuApp = onOpenShizukuApp,
-                onRestartApp = onRestartApp,
-                onSetUp = onSetUpConnection
-            )
-        }
-        if (stockState.known && stockState.favoriteCallsActive) {
-            StockConflictCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
-        }
-        if (!permissionState.hasContactsPermission) {
-            CallPermissionsCard(
-                state = permissionState,
-                onRequestPermissions = onRequestPhonePerms,
-                onOpenAppSettings = onOpenAppSettings
-            )
-        }
-
-        SectionHero(
-            title = stringResource(R.string.hero_calls_title),
-            statusText = heroStatusText(enabled = state.isCallLightsEnabled, ruleCount = rules.size),
-            checked = state.isCallLightsEnabled,
-            onCheckedChange = onToggleCallLights
-        )
-
-        SectionBody(enabled = state.isCallLightsEnabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     RuleListItem(
                         index = 0,
@@ -232,10 +193,6 @@ fun HomeCallsPage(
                     )
                 }
                 AddRuleButton(stringResource(R.string.calls_add_contact_btn), Icons.Rounded.PersonAdd, onAddCallContact)
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
     }
 }
 

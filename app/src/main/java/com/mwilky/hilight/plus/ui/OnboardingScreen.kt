@@ -2,9 +2,6 @@
 
 package com.mwilky.hilight.plus.ui
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
@@ -67,6 +64,7 @@ import com.mwilky.hilight.plus.NativeHiLightDetector
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.StockHiLightState
+import com.mwilky.hilight.plus.adb.SetupIntents
 import com.mwilky.hilight.plus.adb.SetupState
 import com.mwilky.hilight.plus.ui.diagnostics.CallPermissionsCard
 import com.mwilky.hilight.plus.ui.diagnostics.NotificationAccessCard
@@ -147,21 +145,6 @@ fun OnboardingScreen(
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
 
-    fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
-    fun openNotificationListenerSettings() {
-        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
     val totalSteps = OnboardingStep.entries.size
     fun advance() {
         val nextIndex = currentStep.ordinal + 1
@@ -215,8 +198,8 @@ fun OnboardingScreen(
             OnboardingStep.PERMISSIONS -> PermissionsStepContent(
                 permissionState = permissionState,
                 onRequestCallPerms = requestCallPermissions,
-                onOpenAppSettings = { openAppSettings() },
-                onOpenNotifListenerSettings = { openNotificationListenerSettings() }
+                onOpenAppSettings = { SetupIntents.open(context, SetupIntents.appSettings(context)) },
+                onOpenNotifListenerSettings = { SetupIntents.open(context, SetupIntents.notificationListenerSettings()) }
             )
             OnboardingStep.TRIAL -> TrialStepContent(
                 status = licenseStatus,

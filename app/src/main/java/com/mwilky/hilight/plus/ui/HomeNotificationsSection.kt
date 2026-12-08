@@ -12,16 +12,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
@@ -77,7 +72,6 @@ import com.mwilky.hilight.plus.TextNotificationRule
 import com.mwilky.hilight.plus.core.PatternRenderer
 import com.mwilky.hilight.plus.ui.diagnostics.NotificationAccessCard
 import com.mwilky.hilight.plus.ui.diagnostics.PermissionState
-import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
 import com.mwilky.hilight.plus.ui.diagnostics.FavouriteMessagesStockCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -85,15 +79,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun HomeNotifsPage(
-    connectionState: DaemonBridge.State,
-    connectionMethod: DaemonBridge.Method,
-    connectionError: String?,
-    onPauseConnection: () -> Unit,
-    onResumeConnection: () -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onOpenShizukuApp: () -> Unit,
-    onRestartApp: () -> Unit,
-    onSetUpConnection: () -> Unit,
+    connection: ConnectionBannerState,
     stockState: StockHiLightState,
     onOpenStockSettings: () -> Unit,
     permissionState: PermissionState,
@@ -134,45 +120,24 @@ fun HomeNotifsPage(
     val appRules = remember(state.appRules, state.appRuleSort) {
         state.appRuleSort.sorted(state.appRules, AppNotificationRule::appName)
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    HomeSectionPage(
+        connection = connection,
+        heroTitle = stringResource(R.string.hero_notifs_title),
+        heroStatusText = heroStatusText(
+            enabled = state.isNotificationsEnabled,
+            ruleCount = messageRules.size + appRules.size + state.textRules.size
+        ),
+        enabled = state.isNotificationsEnabled,
+        onEnabledChange = onToggleNotifs,
+        beforeHero = {
+            if (stockState.favoriteMessagesKnown && stockState.favoriteMessagesActive) {
+                FavouriteMessagesStockCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
+            }
+            if (!permissionState.hasNotifAccess) {
+                NotificationAccessCard(state = permissionState, onOpenNotifSettings = onOpenNotifSettings)
+            }
+        }
     ) {
-        if (connectionState != DaemonBridge.State.CONNECTED) {
-            ConnectionStatusCard(
-                connectionState = connectionState,
-                connectionMethod = connectionMethod,
-                connectionError = connectionError,
-                onDisconnect = onPauseConnection,
-                onConnect = onResumeConnection,
-                onRequestPermission = onRequestShizukuPermission,
-                onOpenShizukuApp = onOpenShizukuApp,
-                onRestartApp = onRestartApp,
-                onSetUp = onSetUpConnection
-            )
-        }
-        if (stockState.favoriteMessagesKnown && stockState.favoriteMessagesActive) {
-            FavouriteMessagesStockCard(stockState = stockState, onOpenSettings = onOpenStockSettings)
-        }
-        if (!permissionState.hasNotifAccess) {
-            NotificationAccessCard(state = permissionState, onOpenNotifSettings = onOpenNotifSettings)
-        }
-
-        SectionHero(
-            title = stringResource(R.string.hero_notifs_title),
-            statusText = heroStatusText(
-                enabled = state.isNotificationsEnabled,
-                ruleCount = messageRules.size + appRules.size + state.textRules.size
-            ),
-            checked = state.isNotificationsEnabled,
-            onCheckedChange = onToggleNotifs
-        )
-
-        SectionBody(enabled = state.isNotificationsEnabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     RuleListItem(
                         index = 0,
@@ -449,7 +414,7 @@ fun HomeNotifsPage(
                                                 animation = state.splitAnimation,
                                                 look = state.splitLook,
                                                 speed = state.splitSpeed,
-                                                enabled = connectionState == DaemonBridge.State.CONNECTED,
+                                                enabled = connection.state == DaemonBridge.State.CONNECTED,
                                                 onTest = onTestSplit,
                                                 onCancel = onCancelLedTest
                                             )
@@ -462,10 +427,6 @@ fun HomeNotifsPage(
                         Text(stringResource(R.string.settings_multi_title))
                     }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
     }
 }
 
