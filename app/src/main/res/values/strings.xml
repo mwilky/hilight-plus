@@ -3,25 +3,25 @@
 
     <!-- Onboarding Step 1: Welcome & Features -->
     <string name="onboarding_title">Welcome to HiLight Plus</string>
-    <string name="onboarding_subtitle">Take control of the rear lights on your Pixel with your own rules for calls and notifications.</string>
+    <string name="onboarding_subtitle">Customise the rear lights on your Pixel with your own colours, patterns and rules.</string>
     <string name="onboarding_feature_calls_title">Incoming calls</string>
-    <string name="onboarding_feature_calls_desc">Give each contact, or unknown callers, their own colour and light pattern. Works for phone calls and app calls like WhatsApp.</string>
+    <string name="onboarding_feature_calls_desc">Assign custom colours and patterns to specific contacts or unknown callers. Works with phone and app calls like WhatsApp.</string>
     <string name="onboarding_feature_notifs_title">Notifications</string>
-    <string name="onboarding_feature_notifs_desc">Light up differently for specific apps and contacts.</string>
+    <string name="onboarding_feature_notifs_desc">Set distinct light patterns for specific apps, contacts or message text.</string>
     <string name="onboarding_feature_conditions_title">Conditions</string>
-    <string name="onboarding_feature_conditions_desc">Keep the lights dark in a pocket, in Do Not Disturb or during quiet hours, or light only when the phone is face down.</string>
+    <string name="onboarding_feature_conditions_desc">Keep the lights off in your pocket, during Do Not Disturb or quiet hours, or only light them when your phone is face down.</string>
     <string name="onboarding_feature_battery_title">Battery</string>
-    <string name="onboarding_feature_battery_desc">Show a charging gauge or low-battery warning on the lights.</string>
+    <string name="onboarding_feature_battery_desc">Display a charging gauge or low-battery alert on the rear lights.</string>
     <string name="onboarding_feature_gemini_title">Gemini</string>
-    <string name="onboarding_feature_gemini_desc">Replace Pixel\'s own Gemini lights with your own looks for listening, thinking and replying.</string>
+    <string name="onboarding_feature_gemini_desc">Replace Pixel\'s built-in Gemini lights with your own styles for listening, thinking and replying.</string>
 
     <!-- Onboarding Step 2: Stock HiLight Conflict -->
     <string name="onboarding_stock_title">Pixel\'s built-in HiLight</string>
-    <string name="onboarding_stock_desc1">Your Pixel already has its own simple HiLight options, such as \'Calls from favourites\' and Gemini feedback. If they stay on, they clash with HiLight Plus, because both try to control the rear lights at once.</string>
-    <string name="onboarding_stock_desc2">Turn them all off in system settings so HiLight Plus has the lights to itself. HiLight Plus then lights for Gemini, in the looks you choose on its Gemini page.</string>
+    <string name="onboarding_stock_desc1">Your Pixel includes built-in HiLight options like \'Calls from favourites\' and Gemini feedback. Leaving them on causes conflicts because both try to control the rear lights at the same time.</string>
+    <string name="onboarding_stock_desc2">Turn them off in system settings so HiLight Plus can take full control. You can still customise Gemini lighting from the Gemini tab.</string>
     <string name="onboarding_stock_card_title">Calls from favourites</string>
-    <string name="onboarding_stock_conflict_active_desc">This is still on in system settings and will clash with HiLight Plus. Tap below to turn it off.</string>
-    <string name="onboarding_stock_unknown_desc">Couldn\'t read this setting yet. Connect HiLight Plus to the lights to check it.</string>
+    <string name="onboarding_stock_conflict_active_desc">This built-in option is still on and will conflict with HiLight Plus. Open system settings to turn it off.</string>
+    <string name="onboarding_stock_unknown_desc">Couldn\'t check this setting yet. Connect HiLight Plus to the rear lights first.</string>
     <string name="onboarding_stock_status_conflict">Still on</string>
     <string name="onboarding_stock_status_ready">Off</string>
     <string name="onboarding_stock_status_unknown">Unknown</string>
@@ -29,25 +29,25 @@
 
     <!-- Onboarding Step 3: Connect to the ring (built-in connection, Shizuku optional) -->
     <string name="connect_title">Connect to the lights</string>
-    <string name="connect_desc">Android only lets the phone\'s own developer tools control the rear lights, so HiLight Plus uses them. Everything stays on your phone. There are three steps to do once, and each is ticked off as you finish it.</string>
+    <string name="connect_desc">Android restricts rear-light control to developer tools, so HiLight Plus uses them directly on your phone. Nothing leaves your device. Complete these three one-time steps; each ticks off automatically.</string>
     <string name="connect_step_dev_title">Turn on Developer options</string>
-    <string name="connect_step_dev_desc">Tap Build number 7 times. HiLight Plus opens the right screen for you.</string>
+    <string name="connect_step_dev_desc">Open About phone below, then tap Build number 7 times.</string>
     <string name="connect_step_dev_done">Developer options is on.</string>
-    <string name="connect_step_dev_unknown">Tap Build number 7 times if you haven\'t already. Android doesn\'t tell apps whether Developer options is on, so this step is ticked off once Wireless debugging is on.</string>
+    <string name="connect_step_dev_unknown">Tap Build number 7 times if you haven\'t already. Android hides this status from apps, so this step ticks off once Wireless debugging is on.</string>
     <string name="connect_step_dev_btn">Open About phone</string>
     <string name="connect_step_wireless_title">Turn on Wireless debugging</string>
-    <string name="connect_step_wireless_desc">Switch on Wireless debugging. If you\'re asked, allow it on this network.</string>
-    <string name="connect_step_wireless_unknown">Switch on Wireless debugging. If you\'re asked, allow it on this network. Android doesn\'t tell apps whether it\'s on, so this step is ticked off once you open Pair device with pairing code.</string>
+    <string name="connect_step_wireless_desc">Turn on Wireless debugging. If prompted, allow it on this network.</string>
+    <string name="connect_step_wireless_unknown">Turn on Wireless debugging and allow it on this network if prompted. Android hides this status too, so this step ticks off once you open Pair device with pairing code.</string>
     <string name="connect_step_wireless_done">Wireless debugging is on.</string>
     <string name="connect_step_wireless_btn">Open Developer options</string>
-    <string name="connect_step_wifi_desc">Connect to Wi-Fi first. Wireless debugging only works on Wi-Fi, not mobile data.</string>
+    <string name="connect_step_wifi_desc">Connect to Wi-Fi first. Wireless debugging doesn\'t work over mobile data.</string>
     <string name="connect_step_pair_title">Pair with HiLight Plus</string>
-    <string name="connect_step_pair_desc">Tap Wireless debugging, then Pair device with pairing code. Type the 6-digit code into HiLight Plus\'s notification.</string>
-    <string name="connect_step_pair_desc_in_app">Tap Wireless debugging, then Pair device with pairing code. Come back here and type the 6-digit code.</string>
-    <string name="connect_step_pair_code_desc">Type the 6-digit code shown under Pair device with pairing code.</string>
+    <string name="connect_step_pair_desc">Tap Wireless debugging, then Pair device with pairing code. Enter the 6-digit code in the HiLight Plus notification.</string>
+    <string name="connect_step_pair_desc_in_app">Tap Wireless debugging, then Pair device with pairing code. Return here and enter the 6-digit code.</string>
+    <string name="connect_step_pair_code_desc">Enter the 6-digit code shown under Pair device with pairing code.</string>
     <string name="connect_step_pair_connecting">Connecting&#8230;</string>
-    <string name="connect_step_pair_wrong">That code didn\'t match. Tap Pair device with pairing code again for a new one.</string>
-    <string name="connect_step_pair_failed">Paired, but the lights service didn\'t start. Try again.</string>
+    <string name="connect_step_pair_wrong">Code didn\'t match. Tap Pair device with pairing code again for a fresh code.</string>
+    <string name="connect_step_pair_failed">Paired successfully, but the lights service failed to start. Please try again.</string>
     <string name="connect_step_pair_btn">Open Wireless debugging</string>
     <string name="connect_step_pair_retry">Try again</string>
     <string name="connect_code_label">Pairing code</string>
@@ -55,7 +55,7 @@
     <string name="connect_use_shizuku">Already use Shizuku?</string>
     <string name="connect_use_builtin">Use the built-in connection instead</string>
     <string name="onboarding_connect_skip_title">Continue without connecting?</string>
-    <string name="onboarding_connect_skip_desc">You can set up rules, but the rear lights won\'t do anything until HiLight Plus is connected. You can connect later from the card on the Home screen.</string>
+    <string name="onboarding_connect_skip_desc">You can still set up rules, but the rear lights won\'t work until HiLight Plus is connected. You can finish setup any time from the Home screen.</string>
     <string name="onboarding_connect_skip_confirm">Continue anyway</string>
     <string name="onboarding_connect_skip_cancel">Go back</string>
 
@@ -63,71 +63,71 @@
     <string name="connect_screen_close">Not now</string>
     <string name="connect_screen_done">Done</string>
     <string name="connect_success_title">You\'re all set</string>
-    <string name="connect_success_desc">HiLight Plus now connects by itself, including after a restart. To keep the lights working, leave Developer options on, with Wireless debugging or USB debugging on too.</string>
+    <string name="connect_success_desc">HiLight Plus will now reconnect automatically, including after a restart. Keep Developer options on, along with Wireless debugging or USB debugging, so the lights stay working.</string>
     <string name="connect_success_shizuku_title">Shizuku</string>
-    <string name="connect_success_shizuku_desc">HiLight Plus doesn\'t need Shizuku any more. You can uninstall it if nothing else uses it.</string>
+    <string name="connect_success_shizuku_desc">HiLight Plus no longer needs Shizuku. You can uninstall it if no other apps rely on it.</string>
     <string name="connect_success_shizuku_status">Not needed</string>
-    <string name="connect_success_shizuku_btn">Open Shizuku\'s app info</string>
+    <string name="connect_success_shizuku_btn">Open Shizuku app info</string>
 
     <!-- One-time prompt for people updating from a Shizuku-only version -->
     <string name="migration_title">HiLight Plus no longer needs Shizuku</string>
-    <string name="migration_desc">Connect once and the app looks after itself: no second app to keep running, and it reconnects after a restart.</string>
+    <string name="migration_desc">Pair once and HiLight Plus handles the rest: no separate app to keep running, and it reconnects automatically after a restart.</string>
     <string name="migration_switch">Switch now (about 30 seconds)</string>
     <string name="migration_not_now">Not now</string>
 
     <!-- Shown while the app pairs with and starts the lights service -->
     <string name="connection_notif_channel">Lights connection</string>
-    <string name="connection_notif_channel_desc">Shown for a few seconds while HiLight Plus starts the lights service.</string>
-    <string name="connection_notif_title">Connecting to the rear lights&#8230;</string>
+    <string name="connection_notif_channel_desc">Shown briefly while HiLight Plus starts the lights service.</string>
+    <string name="connection_notif_title">Connecting to rear lights&#8230;</string>
 
     <!-- Setup guide notification -->
-    <string name="setup_notif_channel">Setup help</string>
-    <string name="setup_notif_channel_desc">Guides you through connecting HiLight Plus to the rear lights.</string>
+    <string name="setup_notif_channel">Setup guide</string>
+    <string name="setup_notif_channel_desc">Step-by-step help while connecting HiLight Plus to the rear lights.</string>
     <string name="setup_notif_build_title">Tap Build number 7 times</string>
-    <string name="setup_notif_build_text">It\'s at the bottom of About phone. Keep tapping until you see \"You are now a developer\".</string>
+    <string name="setup_notif_build_text">Scroll to the bottom of About phone and keep tapping until you see \"You are now a developer\".</string>
     <string name="setup_notif_wifi_title">Connect to Wi-Fi</string>
-    <string name="setup_notif_wifi_text">Wireless debugging only works on Wi-Fi.</string>
-    <string name="setup_notif_wireless_title">Now turn on Wireless debugging</string>
-    <string name="setup_notif_wireless_text">It\'s in Developer options. Tap here to go straight there.</string>
+    <string name="setup_notif_wifi_text">Wireless debugging requires a Wi-Fi connection.</string>
+    <string name="setup_notif_wireless_title">Turn on Wireless debugging</string>
+    <string name="setup_notif_wireless_text">Tap here to open Developer options, then turn on Wireless debugging.</string>
     <string name="setup_notif_pair_title">Tap Pair device with pairing code</string>
-    <string name="setup_notif_pair_text">Turn on Wireless debugging if it isn\'t already, tap it, then tap Pair device with pairing code.</string>
-    <string name="setup_notif_code_title">Type the 6-digit code</string>
-    <string name="setup_notif_code_text">Tap Enter code and type the code shown on screen.</string>
+    <string name="setup_notif_pair_text">Make sure Wireless debugging is on, tap it, then select Pair device with pairing code.</string>
+    <string name="setup_notif_code_title">Enter the 6-digit code</string>
+    <string name="setup_notif_code_text">Tap Enter code below and type the code shown on screen.</string>
     <string name="setup_notif_code_action">Enter code</string>
     <string name="setup_notif_code_hint">6-digit code</string>
     <string name="setup_notif_connecting_title">Connecting&#8230;</string>
     <string name="setup_notif_connecting_text">Starting the lights service.</string>
-    <string name="setup_notif_wrong_title">That code didn\'t match</string>
-    <string name="setup_notif_wrong_text">Tap Pair device with pairing code again for a new one.</string>
+    <string name="setup_notif_wrong_title">Code didn\'t match</string>
+    <string name="setup_notif_wrong_text">Tap Pair device with pairing code again for a fresh code.</string>
     <string name="setup_notif_failed_title">Couldn\'t connect</string>
-    <string name="setup_notif_failed_text">Open HiLight Plus to try again.</string>
+    <string name="setup_notif_failed_text">Tap to open HiLight Plus and try again.</string>
     <string name="setup_notif_open_app">Open HiLight Plus</string>
     <string name="setup_notif_done_title">You\'re all set</string>
-    <string name="setup_notif_done_text">HiLight Plus is connected to the rear lights.</string>
+    <string name="setup_notif_done_text">HiLight Plus is connected to your rear lights.</string>
     <string name="setup_notif_network_title">Allow Wireless debugging on this Wi-Fi</string>
-    <string name="setup_notif_network_text">HiLight Plus needs it for a few seconds to start the lights. Tap here, then choose Always allow on this network when Android asks.</string>
+    <string name="setup_notif_network_text">HiLight Plus needs this briefly to start the lights. Tap here, then choose Always allow on this network.</string>
     <string name="setup_notif_wireless_off_title">Turn on Wireless debugging</string>
-    <string name="setup_notif_wireless_off_text">HiLight Plus can\'t start the lights while it\'s off, and Android no longer lets the app turn it on. Tap here to go straight to it.</string>
+    <string name="setup_notif_wireless_off_text">Android no longer lets HiLight Plus turn Wireless debugging on automatically. Tap here to enable it so the lights can start.</string>
     <string name="setup_notif_pairing_lost_title">Pair HiLight Plus again</string>
-    <string name="setup_notif_pairing_lost_text">Your phone has forgotten its Wireless debugging pairing with HiLight Plus, so the lights can\'t start after a restart or update. Tap to pair again.</string>
+    <string name="setup_notif_pairing_lost_text">Your phone forgot its Wireless debugging pairing with HiLight Plus, so the lights won\'t start after a restart or update. Tap to pair again.</string>
     <string name="motion_stalled_notif_title">Restart your phone</string>
-    <string name="motion_stalled_notif_text">Your phone\'s motion sensors have stopped sending readings, so HiLight Plus can\'t tell when it\'s face down. Anything set to light only when face down will stay dark until you restart your phone.</string>
+    <string name="motion_stalled_notif_text">Your phone\'s motion sensors have stopped responding, so HiLight Plus can\'t tell when it\'s face down. Face-down rules will stay off until you restart.</string>
 
     <!-- Onboarding Step 4: Permissions -->
     <string name="onboarding_perms_title">Permissions</string>
-    <string name="onboarding_perms_subtitle">HiLight Plus needs your contacts and your notifications so it knows who is calling or messaging and when to light up.</string>
+    <string name="onboarding_perms_subtitle">HiLight Plus needs access to your contacts and notifications to recognise callers, senders and alerts.</string>
     <string name="onboarding_perms_calls_title">Contacts</string>
-    <string name="onboarding_perms_calls_granted_desc">Contacts access is granted. Callers and senders can be matched to your rules.</string>
-    <string name="onboarding_perms_calls_needed_desc">Needed to tell saved contacts from unknown callers and to pick contacts for rules. Calls themselves are noticed through notification access.</string>
+    <string name="onboarding_perms_calls_granted_desc">Granted. Callers and senders can be matched to your rules.</string>
+    <string name="onboarding_perms_calls_needed_desc">Used to tell saved contacts from unknown callers and pick people for rules. Incoming calls are detected through notification access.</string>
     <string name="onboarding_perms_calls_status_granted">Granted</string>
     <string name="onboarding_perms_calls_status_needed">Needed</string>
     <string name="onboarding_perms_calls_btn_grant">Grant access</string>
     <string name="onboarding_perms_calls_btn_app_info">App info</string>
     <string name="onboarding_perms_notif_title">Notification access</string>
-    <string name="onboarding_perms_notif_granted_desc">Notification access is granted and working.</string>
-    <string name="onboarding_perms_notif_not_running_desc">Notification access is granted but has stopped working. Turn it off and on again in system settings.</string>
+    <string name="onboarding_perms_notif_granted_desc">Granted and running.</string>
+    <string name="onboarding_perms_notif_not_running_desc">Notification access is granted, but Android has stopped the service. Turn it off and back on in system settings.</string>
     <string name="onboarding_perms_notif_status_not_running">Not running</string>
-    <string name="onboarding_perms_notif_needed_desc">Needed to notice incoming calls and new notifications from your apps and contacts.</string>
+    <string name="onboarding_perms_notif_needed_desc">Needed to detect incoming calls and notifications from your apps and contacts.</string>
     <string name="onboarding_perms_notif_status_needed">Needed</string>
     <string name="onboarding_perms_notif_btn_enable">Allow notification access</string>
 
@@ -135,8 +135,8 @@
     <!-- Onboarding Step 5: Trial -->
     <string name="onboarding_trial_title">Try it free</string>
     <plurals name="onboarding_trial_desc">
-        <item quantity="one">Everything in HiLight Plus is free for %1$d day. After that, a one-off purchase keeps it working for good. No subscription, no ads.</item>
-        <item quantity="other">Everything in HiLight Plus is free for %1$d days. After that, a one-off purchase keeps it working for good. No subscription, no ads.</item>
+        <item quantity="one">Try every feature free for %1$d day. After that, a single one-off purchase unlocks it forever. No subscriptions or ads.</item>
+        <item quantity="other">Try every feature free for %1$d days. After that, a single one-off purchase unlocks it forever. No subscriptions or ads.</item>
     </plurals>
 
     <!-- Licensing card -->
@@ -150,11 +150,11 @@
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>
     </plurals>
-    <string name="license_desc_pending">Your %1$d-day trial starts the first time HiLight Plus connects to the lights.</string>
-    <string name="license_desc_trial">Everything is unlocked during the trial. Keep it forever with a one-off purchase. No subscription.</string>
-    <string name="license_desc_trial_price">Everything is unlocked during the trial. Keep it forever for %1$s, one-off. No subscription.</string>
-    <string name="license_desc_expired">Your trial is over, so the lights are paused. Your rules are saved and pick up again the moment you unlock.</string>
-    <string name="license_desc_unlocked">Thanks for supporting HiLight Plus. Everything stays unlocked for good.</string>
+    <string name="license_desc_pending">Your %1$d-day free trial starts the first time HiLight Plus connects to the rear lights.</string>
+    <string name="license_desc_trial">All features are unlocked during your trial. Keep them forever with a one-off purchase. No subscription.</string>
+    <string name="license_desc_trial_price">All features are unlocked during your trial. Keep them forever for %1$s, one-off. No subscription.</string>
+    <string name="license_desc_expired">Your trial has ended, so the rear lights are paused. Your rules are saved and will resume as soon as you unlock.</string>
+    <string name="license_desc_unlocked">Thanks for supporting HiLight Plus. Every feature is unlocked for good.</string>
     <string name="license_btn_buy">Unlock</string>
     <string name="license_btn_buy_price">Unlock for %1$s</string>
 
@@ -171,39 +171,39 @@
 
     <!-- Ring connection status card (built-in or Shizuku) -->
     <string name="connect_card_title">Rear lights</string>
-    <string name="connect_desc_connected">Connected. To keep the lights working, leave Developer options on, with Wireless debugging or USB debugging on too.</string>
-    <string name="connect_desc_needs_setup">HiLight Plus needs a one-time connection to reach the rear lights. It takes about a minute, with no extra app to install.</string>
-    <string name="connect_desc_waiting_wifi">The lights come back as soon as you\'re on Wi-Fi. Wireless debugging, which HiLight Plus uses to reach them, only runs on Wi-Fi.</string>
+    <string name="connect_desc_connected">Connected. Keep Developer options on, along with Wireless debugging or USB debugging, so the lights stay working.</string>
+    <string name="connect_desc_needs_setup">Set up a one-time connection so HiLight Plus can control the rear lights. Takes about a minute, with no extra apps required.</string>
+    <string name="connect_desc_waiting_wifi">The lights will reconnect automatically once you\'re on Wi-Fi, as Wireless debugging doesn\'t work over mobile data.</string>
     <string name="connect_desc_connecting">Starting the lights service&#8230;</string>
-    <string name="connect_desc_turning_on">Turning on Wireless debugging so HiLight Plus can start the lights.</string>
-    <string name="connect_desc_waiting_wireless">Waiting for Wireless debugging to be ready. Just after a restart this can take a few seconds.</string>
-    <string name="connect_desc_asking_network">Android is asking whether to allow Wireless debugging on this Wi-Fi. Choose Always allow on this network and the lights will start.</string>
-    <string name="connect_status_asking_network">Needs your answer</string>
-    <string name="connect_status_needs_setup">Set-up needed</string>
+    <string name="connect_desc_turning_on">Turning on Wireless debugging to start the lights service.</string>
+    <string name="connect_desc_waiting_wireless">Waiting for Wireless debugging to become ready. This can take a few seconds after a restart.</string>
+    <string name="connect_desc_asking_network">Android is asking whether to allow Wireless debugging on this Wi-Fi. Choose Always allow on this network to start the lights.</string>
+    <string name="connect_status_asking_network">Action needed</string>
+    <string name="connect_status_needs_setup">Setup needed</string>
     <string name="connect_status_waiting_wifi">Waiting for Wi-Fi</string>
     <string name="connect_status_network_not_allowed">Allow this Wi-Fi</string>
-    <string name="connect_desc_network_not_allowed">Wireless debugging hasn\'t been allowed on this Wi-Fi network yet, so HiLight Plus can\'t start the lights. Tap Ask again, then choose Always allow on this network when Android asks. If you turned Developer options off, turn it back on first.</string>
+    <string name="connect_desc_network_not_allowed">Wireless debugging isn\'t allowed on this Wi-Fi network yet. Tap Ask again, then choose Always allow on this network. If you turned Developer options off, turn it back on first.</string>
     <string name="connect_btn_ask_again">Ask again</string>
-    <string name="connect_status_wireless_off">Turn on Wireless debugging</string>
-    <string name="connect_desc_wireless_off">Wireless debugging is off, and this version of Android no longer lets HiLight Plus turn it on. Turn it on in Developer options and the lights start by themselves.</string>
+    <string name="connect_status_wireless_off">Wireless debugging off</string>
+    <string name="connect_desc_wireless_off">Wireless debugging is off, and this Android version doesn\'t allow HiLight Plus to turn it on automatically. Enable it in Developer options and the lights will start automatically.</string>
     <string name="connect_btn_wireless_off">Open Developer options</string>
     <string name="connect_btn_set_up">Set up</string>
     <string name="connect_btn_wifi">Turn on Wi-Fi</string>
     <string name="pairing_lost_title">Pair again</string>
     <string name="pairing_lost_status">Pairing lost</string>
-    <string name="pairing_lost_desc">Your phone has forgotten its Wireless debugging pairing with HiLight Plus. The lights work for now, but can\'t start again after a restart or update until you pair again.</string>
+    <string name="pairing_lost_desc">Your phone forgot its Wireless debugging pairing with HiLight Plus. The lights still work for now, but won\'t start after a restart or update until you pair again.</string>
     <string name="pairing_lost_btn">Pair again</string>
     <string name="motion_stalled_title">Restart your phone</string>
     <string name="motion_stalled_status">No motion data</string>
-    <string name="motion_stalled_desc">Your phone\'s motion sensors have stopped sending readings. This is a fault in the phone and affects other apps too. HiLight Plus can\'t tell when your phone is face down, so anything set to light only when face down stays dark. Restart your phone to fix it.</string>
-    <string name="adb_timeout_title">Keep the pairing from expiring</string>
+    <string name="motion_stalled_desc">Your phone\'s motion sensors have stopped responding. This is a system issue that affects other apps too. HiLight Plus can\'t tell when your phone is face down, so face-down rules will stay off until you restart.</string>
+    <string name="adb_timeout_title">Prevent pairing expiry</string>
     <string name="adb_timeout_status">Recommended</string>
     <string name="adb_timeout_status_done">Done</string>
-    <string name="adb_timeout_desc">Android forgets a Wireless debugging pairing that goes unused for 7 days. HiLight Plus only uses it to start the lights after a restart or update, so it can expire and need pairing again. To stop that, turn on Disable adb authorization timeout in Developer options.</string>
-    <string name="adb_timeout_desc_done">Disable adb authorization timeout is on, so the pairing won\'t expire.</string>
+    <string name="adb_timeout_desc">Android revokes Wireless debugging pairings unused for 7 days. Because HiLight Plus only needs it after a restart or update, it can silently expire. Turn on Disable adb authorization timeout in Developer options to prevent this.</string>
+    <string name="adb_timeout_desc_done">Disable adb authorization timeout is on, so your pairing won\'t expire.</string>
     <string name="adb_timeout_btn">Open Developer options</string>
-    <string name="about_switch_builtin_title">Switch to the built-in connection</string>
-    <string name="about_switch_builtin_desc">No Shizuku needed, and it reconnects by itself after a restart.</string>
+    <string name="about_switch_builtin_title">Switch to built-in connection</string>
+    <string name="about_switch_builtin_desc">No Shizuku required, with automatic reconnection after a restart.</string>
 
     <!-- Shizuku Status Card -->
     <string name="shizuku_card_title">Shizuku</string>
@@ -215,10 +215,10 @@
     <string name="shizuku_status_not_installed">Not installed</string>
     <string name="shizuku_status_disconnected">Disconnected</string>
     <string name="shizuku_desc_connected">Connected. HiLight Plus can control the rear lights.</string>
-    <string name="shizuku_desc_disconnected">Paused, so the lights won\'t respond. Tap Connect to resume.</string>
-    <string name="shizuku_desc_needs_permission">Shizuku is running but hasn\'t allowed HiLight Plus yet. Tap Allow to grant access.</string>
-    <string name="shizuku_desc_not_running">Shizuku isn\'t running. Start it from the Shizuku app, then come back here and HiLight Plus will connect. If you started it while HiLight Plus was open, tap Restart app instead.</string>
-    <string name="shizuku_desc_not_installed">Shizuku isn\'t installed. Tap Install to get it, then come back here.</string>
+    <string name="shizuku_desc_disconnected">Paused. The rear lights won\'t respond until you tap Connect.</string>
+    <string name="shizuku_desc_needs_permission">Shizuku is running, but HiLight Plus needs permission. Tap Allow in Shizuku to grant access.</string>
+    <string name="shizuku_desc_not_running">Shizuku isn\'t running. Start it in the Shizuku app, then return here. If you started it while HiLight Plus was already open, tap Restart app.</string>
+    <string name="shizuku_desc_not_installed">Shizuku isn\'t installed. Tap Install Shizuku, set it up, then return here.</string>
     <string name="shizuku_desc_connecting">Connecting to Shizuku&#8230;</string>
     <string name="shizuku_btn_disconnect">Disconnect</string>
     <string name="shizuku_btn_connect">Connect</string>
@@ -236,18 +236,18 @@
     <string name="calls_in_call_header">Active calls</string>
     <string name="calls_in_call_title">During a call</string>
     <string name="calls_custom_rules_header">Caller rules (%1$d)</string>
-    <string name="calls_no_rules">No caller rules.</string>
+    <string name="calls_no_rules">No caller rules yet.</string>
     <string name="calls_add_contact_btn">Add contact</string>
 
     <!-- Notifications Section -->
     <string name="notifs_default_title">All other notifications</string>
     <string name="notifs_contact_rules_header">Contact rules (%1$d)</string>
-    <string name="notifs_no_contact_rules">No contact rules.</string>
+    <string name="notifs_no_contact_rules">No contact rules yet.</string>
     <string name="notifs_app_rules_header">App rules (%1$d)</string>
-    <string name="notifs_no_app_rules">No app rules.</string>
+    <string name="notifs_no_app_rules">No app rules yet.</string>
     <string name="notifs_add_app_btn">Add app</string>
     <string name="notifs_text_rules_header">Text rules (%1$d)</string>
-    <string name="notifs_no_text_rules">No text rules. Light up for notifications whose title or message matches some text.</string>
+    <string name="notifs_no_text_rules">No text rules yet. Trigger the lights when a notification\'s title or message matches specific text.</string>
     <string name="notifs_add_text_rule_btn">Add text rule</string>
     <string name="text_rule_name">text rule</string>
     <string name="text_rule_new_title">New text rule</string>
@@ -255,15 +255,15 @@
     <string name="text_rule_field_title">Look in</string>
     <string name="text_rule_field_title_option">Title</string>
     <string name="text_rule_field_message_option">Message</string>
-    <string name="text_rule_field_title_desc">The notification\'s bold first line, usually the sender or subject.</string>
-    <string name="text_rule_field_message_desc">The text under the title, including the expanded message.</string>
-    <string name="text_rule_type_title">Match when it</string>
+    <string name="text_rule_field_title_desc">The notification\'s bold header, usually the sender or subject.</string>
+    <string name="text_rule_field_message_desc">The body text below the title, including expanded content.</string>
+    <string name="text_rule_type_title">Match type</string>
     <string name="text_rule_type_contains">Contains</string>
-    <string name="text_rule_type_equals">Is exactly</string>
-    <string name="text_rule_type_contains_desc">Lights when the text appears anywhere in it.</string>
-    <string name="text_rule_type_equals_desc">Lights only when it is this text and nothing else.</string>
-    <string name="text_rule_text_label">Text</string>
-    <string name="text_rule_text_supporting">Not case-sensitive. Text rules are checked before contact and app rules.</string>
+    <string name="text_rule_type_equals">Exact match</string>
+    <string name="text_rule_type_contains_desc">Triggers whenever this text appears anywhere in the field.</string>
+    <string name="text_rule_type_equals_desc">Triggers only when the entire field matches this text exactly.</string>
+    <string name="text_rule_text_label">Text to match</string>
+    <string name="text_rule_text_supporting">Not case-sensitive. Checked before contact and app rules.</string>
     <string name="text_rule_app_title">App</string>
     <string name="text_rule_any_app">Any app</string>
     <string name="text_rule_any_app_cd">Match any app</string>
@@ -278,35 +278,35 @@
         <item quantity="one">%1$d of %2$d channel</item>
         <item quantity="other">%1$d of %2$d channels</item>
     </plurals>
-    <string name="channels_sheet_desc">Switched-off channels don\'t light for this app, unless a text or contact rule matches. New channels light until you switch them off.</string>
-    <string name="channels_empty">No channels yet. They show up here once this app posts a notification that could light.</string>
+    <string name="channels_sheet_desc">Disabled channels won\'t trigger this app rule, unless a text or contact rule matches instead. New channels are enabled by default.</string>
+    <string name="channels_empty">No channels seen yet. They\'ll appear here once this app posts a notification.</string>
     <string name="channels_done">Done</string>
 
     <!-- Additional Settings Section -->
     <string name="settings_additional_header">Additional settings</string>
     <string name="settings_duration_title">Light duration</string>
     <string name="settings_duration_desc">How long the lights stay on after a notification arrives.</string>
-    <string name="settings_duration_cycling_desc">Not used with this Multiple alerts option. The lights stay on until each notification is dismissed.</string>
+    <string name="settings_duration_cycling_desc">Not used with this multiple-alerts mode. Lights stay on until each notification is dismissed.</string>
     <string name="settings_multi_title">Multiple alerts</string>
     <string name="settings_multi_latest">Newest only</string>
     <string name="settings_multi_cycle">Take turns</string>
-    <string name="settings_multi_split">Split the lights</string>
-    <string name="settings_multi_latest_desc">Only the newest notification lights, for the duration above.</string>
-    <string name="settings_multi_cycle_desc">Each waiting notification plays its own pattern in turn, until it is dismissed.</string>
-    <string name="settings_multi_split_desc">Each waiting notification gets its own section of the lights in its colour, with a dark gap between sections, until it is dismissed. Up to four are shown at once, using the animation and brightness below instead of each rule\'s own. A single notification still plays its own pattern.</string>
+    <string name="settings_multi_split">Split lights</string>
+    <string name="settings_multi_latest_desc">Shows only the newest notification for the duration set above.</string>
+    <string name="settings_multi_cycle_desc">Cycles through each unread notification using its own pattern until dismissed.</string>
+    <string name="settings_multi_split_desc">Divides the ring into separate coloured sections for up to four unread notifications, using the animation and brightness below until dismissed. A single notification still plays its own pattern.</string>
     <string name="settings_split_animation_title">Animation</string>
-    <string name="settings_split_dim_warning" formatted="false">Below 45%, a dim section next to a bright one may look like glow spilling over from its neighbour rather than a notification of its own.</string>
-    <string name="settings_split_steady_warning" formatted="false">Above 50%, neighbouring colours may blend into each other and the dark gaps between sections get harder to see.</string>
+    <string name="settings_split_dim_warning" formatted="false">Below 45%, a dim section next to a bright one can look like light bleed rather than a separate notification.</string>
+    <string name="settings_split_steady_warning" formatted="false">Above 50%, adjacent colours may bleed together, making the gaps between sections harder to see.</string>
     <string name="settings_split_animation_breathe">Breathe</string>
     <string name="settings_split_animation_solid">Solid</string>
     <string name="settings_split_animation_spotlight">Spotlight</string>
     <string name="settings_split_animation_rotate">Rotate</string>
-    <string name="settings_split_example_breathe">Three waiting, breathing together: newest at the top, then clockwise</string>
-    <string name="settings_split_example_solid">Three waiting, held dim so each keeps its own colour: newest at the top, then clockwise</string>
-    <string name="settings_split_example_spotlight">Three waiting, each brightening in turn: newest at the top first, then clockwise</string>
-    <string name="settings_split_example_rotate">Three waiting, moving round: they start with the newest at the top, then keep going</string>
+    <string name="settings_split_example_breathe">3 unread, breathing together: newest at the top, then clockwise</string>
+    <string name="settings_split_example_solid">3 unread, steady glow: newest at the top, then clockwise</string>
+    <string name="settings_split_example_spotlight">3 unread, brightening in turn: newest at the top, then clockwise</string>
+    <string name="settings_split_example_rotate">3 unread, rotating clockwise: starts with the newest at the top</string>
     <string name="settings_split_announce_title">Announce new notifications</string>
-    <string name="settings_split_announce_desc">Each new notification plays its own rule\'s pattern once, then the lights go back to the split.</string>
+    <string name="settings_split_announce_desc">Briefly plays a new notification\'s own pattern once before returning to the split view.</string>
 
     <!-- Dialogs & Customization -->
     <string name="dialog_section_look">Look</string>
@@ -323,39 +323,39 @@
     <string name="dialog_custom_color_hex">Hex code</string>
     <string name="dialog_custom_color_copy">Copy colour code</string>
     <string name="dialog_auto_color_title">Auto colour</string>
-    <string name="dialog_auto_color_desc">Takes the colour from the app\'s icon.</string>
+    <string name="dialog_auto_color_desc">Matches the colour of the app\'s icon.</string>
     <string name="dialog_light_for_title">Light for</string>
     <string name="dialog_light_for_notifications">Notifications</string>
     <string name="dialog_light_for_progress">Progress</string>
     <string name="dialog_light_for_both">Both</string>
-    <string name="dialog_light_for_desc_notifications">Lights for this app\'s notifications.</string>
-    <string name="dialog_light_for_desc_progress">Shows only this app\'s timers and downloads on the lights. A timer counts down as the lights go out one by one, turning amber at halfway and red near the end. A download lights them one by one in the app icon\'s colour.</string>
-    <string name="dialog_light_for_desc_both">Lights for this app\'s notifications, and shows its timers and downloads too. A timer counts down as the lights go out one by one, turning amber at halfway and red near the end. A download lights them one by one in the colour you choose below.</string>
+    <string name="dialog_light_for_desc_notifications">Lights up for this app\'s notifications.</string>
+    <string name="dialog_light_for_desc_progress">Shows only timers and downloads from this app. Timers count down around the ring (amber halfway, red near the end); downloads fill up in the app icon\'s colour.</string>
+    <string name="dialog_light_for_desc_both">Lights up for notifications as well as timers and downloads. Timers count down around the ring (amber halfway, red near the end); downloads fill up in your chosen colour.</string>
     <string name="rule_progress_only">Progress only</string>
     <string name="rule_pattern_and_progress">%1$s and progress</string>
     <string name="dialog_orientation_title">Phone position</string>
-    <string name="dialog_orientation_desc_default">Follows the face-down setting on the Settings page.</string>
-    <string name="dialog_orientation_desc_always">Lights whether the phone is face down, face up or in your hand.</string>
-    <string name="dialog_orientation_desc_face_down">Lights only while the phone is lying face down.</string>
+    <string name="dialog_orientation_desc_default">Follows the face-down setting on the Settings tab.</string>
+    <string name="dialog_orientation_desc_always">Lights up whether your phone is face down, face up or in your hand.</string>
+    <string name="dialog_orientation_desc_face_down">Only lights up while your phone is lying face down.</string>
     <string name="dialog_orientation_default">Default</string>
     <string name="dialog_orientation_always">Any position</string>
     <string name="dialog_orientation_face_down">Face down</string>
     <string name="dialog_dnd_title">Do Not Disturb</string>
-    <string name="dialog_dnd_desc_default">Follows the Do Not Disturb setting on the Settings page.</string>
-    <string name="dialog_dnd_desc_always">Lights even while Do Not Disturb is on.</string>
-    <string name="dialog_dnd_desc_skip">Stays dark while Do Not Disturb is on, even if the Settings page allows it.</string>
+    <string name="dialog_dnd_desc_default">Follows the Do Not Disturb setting on the Settings tab.</string>
+    <string name="dialog_dnd_desc_always">Lights up even while Do Not Disturb is on.</string>
+    <string name="dialog_dnd_desc_skip">Stays off during Do Not Disturb, even if allowed on the Settings tab.</string>
     <string name="dialog_quiet_hours_title">Quiet hours</string>
-    <string name="dialog_quiet_hours_desc_default">Follows the quiet hours setting on the Settings page.</string>
-    <string name="dialog_quiet_hours_desc_always">Lights even during quiet hours.</string>
-    <string name="dialog_quiet_hours_desc_skip">Stays dark between the times below, even if quiet hours are off on the Settings page.</string>
+    <string name="dialog_quiet_hours_desc_default">Follows the quiet hours setting on the Settings tab.</string>
+    <string name="dialog_quiet_hours_desc_always">Lights up even during quiet hours.</string>
+    <string name="dialog_quiet_hours_desc_skip">Stays off between the times below, even if quiet hours are off on the Settings tab.</string>
     <string name="dialog_mode_default">Default</string>
     <string name="dialog_mode_always">Always light</string>
-    <string name="dialog_mode_skip">Stay dark</string>
+    <string name="dialog_mode_skip">Stay off</string>
     <string name="dialog_btn_save">Save</string>
     <string name="dialog_btn_cancel">Cancel</string>
     <string name="dialog_btn_close">Close</string>
-    <string name="dialog_configure_title">Configure %1$s</string>
-    <string name="rule_editor_test_leds">Test on LEDs</string>
+    <string name="dialog_configure_title">Edit %1$s</string>
+    <string name="rule_editor_test_leds">Test lights</string>
     <string name="rule_editor_test_leds_stop">Stop test</string>
     <string name="home_tab_calls">Calls</string>
     <string name="home_tab_notifications">Notifications</string>
@@ -369,7 +369,7 @@
     <string name="pause_until_time">until %1$s</string>
     <string name="pause_until_resumed">until resumed</string>
     <string name="pause_sheet_title">Pause lights</string>
-    <string name="pause_sheet_desc">Choose which lights to pause and how long to pause them for.</string>
+    <string name="pause_sheet_desc">Choose which lights to pause and for how long.</string>
     <string name="pause_sheet_what">What to pause</string>
     <string name="pause_sheet_how_long">For how long</string>
     <string name="pause_duration_one_hour">1 hour</string>
@@ -382,10 +382,10 @@
     <string name="pause_card_title_some">%1$s paused</string>
     <string name="pause_card_status_until">Until %1$s</string>
     <string name="pause_card_status_until_resumed">Until resumed</string>
-    <string name="pause_card_desc_queue">New notifications light once the pause ends.</string>
-    <string name="pause_card_desc_still_lit">%1$s still light.</string>
-    <string name="pause_card_desc_still_lit_singular">%1$s still lights.</string>
-    <string name="pause_card_desc_default">These light again when the pause ends.</string>
+    <string name="pause_card_desc_queue">New notifications will light up once the pause ends.</string>
+    <string name="pause_card_desc_still_lit">%1$s remain active.</string>
+    <string name="pause_card_desc_still_lit_singular">%1$s remains active.</string>
+    <string name="pause_card_desc_default">Paused lights will resume automatically when this ends.</string>
     <string name="pause_card_resume">Resume</string>
     <string name="pause_card_extend">Change</string>
     <string name="hero_calls_title">Call lights</string>
@@ -394,8 +394,8 @@
     <string name="hero_gemini_title">Gemini lights</string>
     <string name="hero_dnd_title">DND lights</string>
     <string name="hero_camera_title">Camera lights</string>
-    <string name="hero_status_dnd_flash_only">flash only</string>
-    <string name="hero_status_dnd_nothing">nothing set to light</string>
+    <string name="hero_status_dnd_flash_only">Flash only</string>
+    <string name="hero_status_dnd_nothing">Nothing set</string>
     <string name="hero_status_on">On · %1$s</string>
     <string name="hero_status_battery_on">On</string>
     <string name="hero_status_off">Off</string>
@@ -407,7 +407,7 @@
         <item quantity="one">%d state</item>
         <item quantity="other">%d states</item>
     </plurals>
-    <string name="section_off_hint">Turned off. Your rules are kept and apply again when you switch it back on.</string>
+    <string name="section_off_hint">Turned off. Your rules are saved and will apply again when you turn this back on.</string>
     <string name="rule_delete_cd">Delete rule</string>
     <string name="rule_sort_added">Date added</string>
     <string name="rule_sort_name_asc">Name A–Z</string>
@@ -455,10 +455,10 @@
     <string name="gemini_state_thinking">Thinking</string>
     <string name="gemini_state_replying">Replying</string>
     <string name="gemini_stock_card_title">Gemini feedback</string>
-    <string name="gemini_stock_conflict_desc">Pixel\'s own Gemini lighting is still on and will clash with HiLight Plus. Tap below and turn off Gemini feedback.</string>
-    <string name="gemini_stock_ok_desc">Pixel\'s own Gemini lighting is off, so HiLight Plus has the lights to itself.</string>
-    <string name="gemini_stock_handling_desc">Pixel is controlling the lights for Gemini. Turn on Gemini lights in HiLight Plus to use your own looks instead.</string>
-    <string name="gemini_stock_neither_desc">Pixel\'s own Gemini lighting is off, and so are Gemini lights in HiLight Plus, so the lights stay dark for Gemini.</string>
+    <string name="gemini_stock_conflict_desc">Pixel\'s built-in Gemini lighting is still on and will conflict with HiLight Plus. Open system settings and turn off Gemini feedback.</string>
+    <string name="gemini_stock_ok_desc">Pixel\'s built-in \'Gemini feedback\' lighting is off.</string>
+    <string name="gemini_stock_handling_desc">Pixel is handling Gemini lights. Turn on Gemini lights on the Gemini tab to use your own styles instead.</string>
+    <string name="gemini_stock_neither_desc">Both Pixel\'s Gemini feedback and HiLight Plus Gemini lights are off, so the lights won\'t react to Gemini.</string>
     <string name="gemini_stock_status_on">On</string>
     <string name="battery_pattern_gauge">Gauge</string>
     <string name="battery_pattern_charge_fill">Charge fill</string>
@@ -467,28 +467,28 @@
     <string name="battery_full_timeout_1m">1 min</string>
     <string name="battery_full_timeout_5m">5 min</string>
     <string name="battery_full_timeout_30m">30 min</string>
-    <string name="dialog_app_picker_title">Select application</string>
-    <string name="dialog_app_picker_search">Search applications…</string>
-    <string name="dialog_app_picker_no_apps">No applications found</string>
+    <string name="dialog_app_picker_title">Choose app</string>
+    <string name="dialog_app_picker_search">Search apps…</string>
+    <string name="dialog_app_picker_no_apps">No apps found</string>
 
     <!-- Rule Item Labels -->
     <string name="rule_trigger_always">Any position</string>
     <string name="rule_trigger_face_down">Face down only</string>
     <string name="rule_dnd_always">Lights in DND</string>
-    <string name="rule_dnd_skip">Dark in DND</string>
+    <string name="rule_dnd_skip">Off in DND</string>
     <string name="rule_quiet_hours_always">Lights in quiet hours</string>
-    <string name="rule_quiet_hours_skip">Dark in quiet hours</string>
+    <string name="rule_quiet_hours_skip">Off in quiet hours</string>
 
     <!-- Conditions Screen -->
     <string name="conditions_title">Settings</string>
     <string name="conditions_header">Conditions</string>
-    <string name="conditions_defaults_desc">These apply to every rule. Each rule can override them in its own settings.</string>
+    <string name="conditions_defaults_desc">Applied to all rules by default. Individual rules can override these.</string>
     <string name="conditions_face_down_title">Face down only</string>
-    <string name="conditions_face_down_desc">Only light while the phone is lying face down.</string>
+    <string name="conditions_face_down_desc">Only light up while your phone is lying face down.</string>
     <string name="conditions_dnd_title">Do Not Disturb</string>
-    <string name="conditions_dnd_desc">Stay dark while Do Not Disturb is on.</string>
+    <string name="conditions_dnd_desc">Keep the lights off while Do Not Disturb is on.</string>
     <string name="conditions_quiet_hours_title">Quiet hours</string>
-    <string name="conditions_quiet_hours_desc">Stay dark between the times below. The end time can be the next morning.</string>
+    <string name="conditions_quiet_hours_desc">Keep the lights off between these times. End times can roll into the next morning.</string>
     <string name="conditions_quiet_hours_start">Starts</string>
     <string name="conditions_quiet_hours_end">Ends</string>
     <string name="conditions_quiet_hours_button">%1$s %2$s</string>
@@ -501,21 +501,21 @@
     <string name="conditions_quiet_hours_range">%1$s – %2$s</string>
     <!-- A time picker's title: the day or days, then "Starts" or "Ends". -->
     <string name="conditions_quiet_hours_dialog_title">%1$s · %2$s</string>
-    <string name="conditions_quiet_hours_overnight">Overnight times count for the day they start on, so Friday\'s run into Saturday morning.</string>
+    <string name="conditions_quiet_hours_overnight">Overnight schedules follow the day they start on (e.g. Friday\'s schedule runs into Saturday morning).</string>
     <string name="conditions_pocket_title">Pocket mode</string>
     <string name="conditions_priority_title">Priority</string>
-    <string name="conditions_priority_desc">The lights show one thing at a time. If a notification arrives while a call is ringing, whichever is higher here is shown. Drag to reorder.</string>
+    <string name="conditions_priority_desc">The lights can only show one thing at a time. Higher items take priority when alerts overlap. Drag to reorder.</string>
     <string name="conditions_priority_progress">Timers &amp; progress</string>
     <string name="conditions_priority_calls">Incoming calls</string>
     <string name="conditions_priority_in_call">During a call</string>
     <string name="conditions_priority_move_up">Move up</string>
     <string name="conditions_priority_move_down">Move down</string>
     <string name="conditions_priority_drag">Drag to reorder</string>
-    <string name="conditions_pocket_desc">Stay dark in a pocket or bag and light once the phone is out. Lying face down never counts as a pocket.</string>
+    <string name="conditions_pocket_desc">Keep the lights off in a pocket or bag, then light up when taken out. Lying face down doesn\'t trigger pocket mode.</string>
     <string name="conditions_always_title">Always</string>
-    <string name="conditions_always_desc">These apply to all lights. Rules can\'t override them.</string>
+    <string name="conditions_always_desc">Applies to all lights and cannot be overridden by individual rules.</string>
     <string name="conditions_camera_title">Camera in use</string>
-    <string name="conditions_camera_desc">Stay dark while a rear camera is open, so the lights don\'t show in photos or video. The recording indicator from the Camera tab still shows.</string>
+    <string name="conditions_camera_desc">Keep the lights off while using a rear camera to avoid glare in photos and video. The recording indicator from the Camera tab still works.</string>
 
     <!-- Battery Screen -->
     <string name="battery_preview_level_format">Preview: %1$d%%</string>
@@ -524,18 +524,18 @@
     <string name="battery_group_charging">Charging</string>
     <string name="battery_group_low">Low battery</string>
     <string name="battery_show_charging_title">Show while charging</string>
-    <string name="battery_show_charging_desc">Light up while plugged in, using the pattern below. Turn off to keep only the low battery warning.</string>
+    <string name="battery_show_charging_desc">Show the charging pattern below while plugged in. Turn off to only show low-battery alerts.</string>
     <string name="battery_section_auto_color">Auto colour</string>
-    <string name="battery_section_auto_color_desc">Red to green as the battery charges. Turn off to pick a fixed colour.</string>
+    <string name="battery_section_auto_color_desc">Shifts from red to green as your battery charges. Turn off to pick a single colour.</string>
     <string name="battery_threshold_title">Warn below</string>
     <string name="battery_threshold_value">%1$d%%</string>
     <string name="battery_section_low_title">Low battery warning</string>
-    <string name="battery_section_low_desc">Lights in the pattern below when the phone is unplugged and the battery is under the level you set.</string>
+    <string name="battery_section_low_desc">Lights up using the pattern below when unplugged and below the threshold.</string>
     <string name="battery_low_pattern_heartbeat">Heartbeat</string>
     <string name="battery_low_pattern_breathe">Breathe</string>
     <string name="battery_low_pattern_solid">Solid</string>
     <string name="battery_section_full_timeout_title">Full charge timeout</string>
-    <string name="battery_section_full_timeout_desc">How long the lights stay on once the battery is full.</string>
+    <string name="battery_section_full_timeout_desc">How long the lights stay on after reaching a full charge.</string>
 
     <!-- Do Not Disturb Screen -->
     <string name="dnd_group_indicator">While Do Not Disturb is on</string>
@@ -543,32 +543,32 @@
     <string name="dnd_editor_title">DND indicator</string>
     <string name="dnd_group_options">Options</string>
     <string name="dnd_show_for_title">Show for</string>
-    <string name="dnd_show_for_desc">How long the indicator stays on after Do Not Disturb turns on.</string>
+    <string name="dnd_show_for_desc">How long the indicator stays lit after Do Not Disturb turns on.</string>
     <string name="dnd_show_for_while_on">While on</string>
     <string name="dnd_show_for_10s">10 sec</string>
     <string name="dnd_show_for_1m">1 min</string>
     <string name="dnd_show_for_5m">5 min</string>
     <string name="dnd_flash_title">Announce on and off</string>
-    <string name="dnd_flash_desc">A quick sweep round the lights in the indicator\'s colour whenever Do Not Disturb is switched on or off.</string>
+    <string name="dnd_flash_desc">Plays a quick sweep around the ring in the indicator\'s colour whenever Do Not Disturb toggles on or off.</string>
 
     <!-- Camera Screen -->
-    <string name="camera_footage_warning">The light sits next to the lenses, so it can show in your video as glare or a colour tint, mostly in low light.</string>
+    <string name="camera_footage_warning">Because the ring sits next to the rear lenses, it may cause glare or colour tint in your footage, especially in low light.</string>
     <string name="camera_group_recording">While recording video</string>
     <string name="camera_light_title">Indicator</string>
     <string name="camera_editor_title">recording indicator</string>
-    <string name="camera_sound_hint">Only shows for video recorded with sound.</string>
+    <string name="camera_sound_hint">Only appears for video recorded with audio.</string>
 
     <!-- About Screen -->
-    <string name="about_title">About &amp; Diagnostics</string>
+    <string name="about_title">About &amp; diagnostics</string>
     <string name="about_rate_title">Rate on Google Play</string>
-    <string name="about_rate_desc">A review helps other Pixel owners find HiLight Plus.</string>
-    <string name="about_app_desc">Custom rear LED lighting for Google Pixel.</string>
+    <string name="about_rate_desc">Leaving a review helps other Pixel owners discover HiLight Plus.</string>
+    <string name="about_app_desc">Custom rear-light control for Google Pixel.</string>
     <string name="about_led_walk_title">LED %1$d</string>
-    <string name="about_led_walk_desc">Lighting each LED in turn, 0 to 7. The diagram above shows where the app thinks this LED is; compare it with the phone.</string>
+    <string name="about_led_walk_desc">Lighting each LED in order (0–7). Compare the diagram above with your phone to verify alignment.</string>
     <string name="about_version_label">Version</string>
-    <string name="about_status_section_header">System Health &amp; Permissions</string>
-    <string name="about_stock_ok_desc">Pixel\'s own \'Calls from favourites\' lighting is off.</string>
-    <string name="about_stock_messages_ok_desc">Pixel\'s own \'Messages from favourites\' lighting is off.</string>
+    <string name="about_status_section_header">System health &amp; permissions</string>
+    <string name="about_stock_ok_desc">Pixel\'s built-in \'Calls from favourites\' lighting is off.</string>
+    <string name="about_stock_messages_ok_desc">Pixel\'s built-in \'Messages from favourites\' lighting is off.</string>
     <string name="stock_messages_card_title">Messages from favourites</string>
     <string name="about_debug_log_header">Troubleshooting</string>
     <string name="about_debug_log_title">Debug log</string>
@@ -576,31 +576,31 @@
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
     </plurals>
-    <string name="about_debug_log_desc">If the lights stay lit or do something unexpected, share this log as soon as you can. It includes your settings and what the lights were doing. Contact names and message text are left out.</string>
-    <string name="about_debug_log_empty">Nothing logged yet.</string>
+    <string name="about_debug_log_desc">If the lights stay stuck on or behave unexpectedly, share this log right away. It captures your settings and recent light events. Contact names and message text are never included.</string>
+    <string name="about_debug_log_empty">No entries yet.</string>
     <string name="about_debug_log_share">Share</string>
     <string name="about_debug_log_clear">Clear</string>
     <string name="about_debug_log_share_title">Share debug log</string>
     <string name="about_debug_log_share_subject">HiLight Plus debug log (%1$s)</string>
     <string name="about_debug_log_share_body">What happened, and roughly when:\n\n</string>
     <string name="about_debug_log_reset">Reset lights</string>
-    <string name="about_debug_log_reset_desc">Use this if the lights are stuck on. It restarts the lights service, which turns them off without restarting your phone. Notifications that stay lit until dismissed light again afterwards, and new ones light as normal.</string>
-    <string name="about_debug_log_reset_started">Restarting the lights service</string>
-    <string name="about_disclaimer">HiLight Plus is provided as is, without warranty of any kind. You use it at your own risk: the developer isn\'t responsible for any damage to your phone, its LEDs or anything else.</string>
-    <string name="about_debug_log_share_failed">Couldn\'t prepare the log</string>
+    <string name="about_debug_log_reset_desc">Use this if the lights are stuck on. Restarts the lights service to turn them off without rebooting your phone. Active notifications will resume afterwards.</string>
+    <string name="about_debug_log_reset_started">Restarting lights service&#8230;</string>
+    <string name="about_disclaimer">HiLight Plus is provided \"as is\", without warranty of any kind. You use it at your own risk; the developer is not responsible for any damage to your device, its LEDs or anything else.</string>
+    <string name="about_debug_log_share_failed">Couldn\'t prepare debug log</string>
     <string name="about_backup_header">Backup</string>
     <string name="about_backup_title">Settings backup</string>
     <string name="about_backup_status">Rules &amp; settings</string>
-    <string name="about_backup_desc">Save your rules and settings to a file, then restore them after reinstalling, or on a test build. Your purchase isn\'t included: Google Play restores it with your account. After a reinstall, the connection to the lights needs setting up again.</string>
+    <string name="about_backup_desc">Export your rules and settings to a file to restore after reinstalling or switching builds. Your purchase is restored automatically by Google Play, though you\'ll need to reconnect the lights after reinstalling.</string>
     <string name="about_backup_status_locked">Full version</string>
-    <string name="about_backup_desc_locked">Save your rules and settings to a file, then restore them whenever you need to. Backup comes with the full version, a one-off purchase.</string>
+    <string name="about_backup_desc_locked">Export your rules and settings to a file and restore them whenever you need. Included with the full version (one-off purchase).</string>
     <string name="about_backup_save">Back up</string>
     <string name="about_backup_restore">Restore</string>
     <string name="about_backup_saved">Settings backed up</string>
-    <string name="about_backup_save_failed">Couldn\'t save the backup</string>
+    <string name="about_backup_save_failed">Couldn\'t save backup</string>
     <string name="about_backup_restored">Settings restored</string>
-    <string name="about_backup_restore_failed">That file isn\'t a HiLight Plus backup</string>
+    <string name="about_backup_restore_failed">Selected file isn\'t a valid HiLight Plus backup</string>
     <string name="about_backup_restore_confirm_title">Restore settings?</string>
-    <string name="about_backup_restore_confirm_text">Your current rules and settings are replaced with the ones in the backup you choose.</string>
+    <string name="about_backup_restore_confirm_text">This will replace your current rules and settings with the backup file you select.</string>
     <string name="about_backup_restore_confirm">Choose backup</string>
 </resources>
