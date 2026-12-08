@@ -115,6 +115,7 @@ fun HomeScreen(
     val stockState by NativeHiLightDetector.state.collectAsStateWithLifecycle()
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
+    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
     val pairingLost by controller.daemon.pairingLost.collectAsStateWithLifecycle()
     val motionStalled by DeviceOrientationDetector.motionStalled.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -202,7 +203,7 @@ fun HomeScreen(
     HomeContent(
         connectionState = connectionState,
         connectionMethod = connectionMethod,
-        connectionError = controller.daemon.errorText(),
+        connectionError = connectionError,
         licenseStatus = licenseStatus,
         onBuy = { activity?.let { controller.licensing.purchase(it) } },
         onPauseConnection = { controller.daemon.unbind() },

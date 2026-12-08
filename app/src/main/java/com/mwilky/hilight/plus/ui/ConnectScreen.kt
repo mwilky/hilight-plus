@@ -74,6 +74,7 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
     val setupState by setup.state.collectAsStateWithLifecycle()
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
+    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
     var showShizuku by rememberSaveable { mutableStateOf(false) }
     var notificationsAllowed by remember { mutableStateOf(canNotify(context)) }
     var askedPermissions by rememberSaveable { mutableStateOf(false) }
@@ -116,7 +117,7 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
         setup = setupState,
         connectionState = connectionState,
         connectionMethod = connectionMethod,
-        connectionError = controller.daemon.errorText(),
+        connectionError = connectionError,
         notificationsAllowed = notificationsAllowed,
         allowShizuku = allowShizuku,
         showShizuku = showShizuku,

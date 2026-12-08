@@ -71,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,6 +87,7 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
     val gemini by controller.store.gemini.collectAsStateWithLifecycle(GeminiSettings())
     val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
     val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
+    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
     val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
     val licenseStatus by controller.licensing.status.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -115,18 +117,29 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
 
     LaunchedEffect(walkingLed == null) {
         if (walkingLed == null) return@LaunchedEffect
-        repeat(LED_WALK_ROUNDS) {
-            for (i in 0 until 8) {
-                walkingLed = i
-                controller.testSingleLed(i, LED_WALK_STEP_MS + 200L)
-                delay(LED_WALK_STEP_MS)
+        try {
+            repeat(LED_WALK_ROUNDS) {
+                for (i in 0 until 8) {
+                    walkingLed = i
+                    controller.testSingleLed(i, LED_WALK_STEP_MS + 200L)
+                    delay(LED_WALK_STEP_MS)
+                }
             }
+        } finally {
+            controller.cancelTestPattern()
+            walkingLed = null
         }
-        controller.cancelTestPattern()
-        walkingLed = null
     }
 
-    walkingLed?.let { index -> LedWalkDialog(index) }
+    walkingLed?.let { index ->
+        LedWalkDialog(
+            index = index,
+            onDismiss = {
+                walkingLed = null
+                controller.cancelTestPattern()
+            }
+        )
+    }
 
     // Collected only while this screen is showing, so the log view updates live while watched.
     val logLines by controller.debugLog.lines.collectAsStateWithLifecycle()
@@ -138,24 +151,45 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val saved = runCatching {
-                val backup = controller.store.exportBackup()
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { it.write(backup) }
+            val saved = try {
+                withContext(NonCancellable) {
+                    val backup = controller.store.exportBackup()
+                    withContext(Dispatchers.IO) {
+                        val stream = checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) {
+                            "Couldn't open output stream"
+                        }
+                        stream.bufferedWriter().use { it.write(backup) }
+                    }
                 }
-            }.onFailure { DebugLog.e(TAG, "Couldn't save the backup", it) }.isSuccess
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                DebugLog.e(TAG, "Couldn't save the backup", t)
+                false
+            }
             Toast.makeText(context, if (saved) R.string.about_backup_saved else R.string.about_backup_save_failed, Toast.LENGTH_SHORT).show()
         }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val restored = runCatching {
-                val backup = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            val restored = try {
+                withContext(NonCancellable) {
+                    val backup = withContext(Dispatchers.IO) {
+                        val stream = checkNotNull(context.contentResolver.openInputStream(uri)) {
+                            "Couldn't open input stream"
+                        }
+                        stream.bufferedReader().use { it.readText() }
+                    }
+                    controller.store.restoreBackup(backup)
                 }
-                controller.store.restoreBackup(backup)
-            }.onFailure { DebugLog.e(TAG, "Couldn't read the backup", it) }.getOrDefault(false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                DebugLog.e(TAG, "Couldn't read the backup", t)
+                false
+            }
             Toast.makeText(context, if (restored) R.string.about_backup_restored else R.string.about_backup_restore_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -172,7 +206,7 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
         },
         connectionState = connectionState,
         connectionMethod = connectionMethod,
-        connectionError = controller.daemon.errorText(),
+        connectionError = connectionError,
         onPauseConnection = { controller.daemon.unbind() },
         onResumeConnection = { controller.daemon.connectManually() },
         onRequestShizukuPermission = { controller.daemon.requestPermission() },
@@ -209,7 +243,7 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
         },
         onClearLog = { controller.debugLog.clear() },
         onResetLights = {
-            scope.launch { controller.daemon.resetDaemon() }
+            controller.daemon.requestReset()
             Toast.makeText(context, R.string.about_debug_log_reset_started, Toast.LENGTH_SHORT).show()
         },
         onRate = { ReviewPrompt.openListing(context) },
@@ -226,11 +260,15 @@ private const val TAG = "AboutScreen"
 private const val BACKUP_MIME_TYPE = "application/json"
 
 @Composable
-private fun LedWalkDialog(index: Int) {
+private fun LedWalkDialog(index: Int, onDismiss: () -> Unit) {
     val frame = remember(index) { IntArray(8) { if (it == index) 0xFFFF0000.toInt() else 0 } }
     AlertDialog(
-        onDismissRequest = {},
-        confirmButton = {},
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.dialog_btn_close))
+            }
+        },
         title = { Text(stringResource(R.string.about_led_walk_title, index)) },
         text = {
             Column(
@@ -572,7 +610,10 @@ private fun DebugLogCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = onClear,
+                    onClick = {
+                        followTail = true
+                        onClear()
+                    },
                     enabled = lines.isNotEmpty(),
                     modifier = Modifier.weight(1f),
                     shapes = ButtonDefaults.shapes()

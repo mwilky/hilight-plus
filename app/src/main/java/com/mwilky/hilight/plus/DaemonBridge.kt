@@ -955,6 +955,11 @@ class DaemonBridge private constructor(private val app: Application) {
 
     fun errorText(): String? = _lastError.value
 
+    /** Starts [resetDaemon] on the bridge's own scope so UI navigation can't cancel reconnect cleanup. */
+    fun requestReset() {
+        scope.launch { resetDaemon() }
+    }
+
     /**
      * Restarts the daemon. Its process exiting makes the system drop every light session it held,
      * which clears a ring frozen on a session nothing can update any more. Reconnects on its own.
