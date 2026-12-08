@@ -72,6 +72,7 @@ object CountdownRing {
      * when, and the caller sends the next part from there.
      */
     fun effect(totalMs: Long, remainingMs: Long, periodMs: Long, ledCount: Int): RingEffect {
+        if (ledCount <= 0) return RingEffect(emptyList(), linear = false)
         val period = maxOf(1L, periodMs)
         val remaining = minOf(remainingMs, totalMs).coerceAtLeast(0L)
         fun align(t: Long) = (t + period / 2) / period * period
@@ -98,7 +99,10 @@ object CountdownRing {
             changed += end to OPAQUE_BLACK
             val held = mutableListOf(changed[0])
             for (k in 1 until changed.size) {
-                while (changed[k].first - held.last().first > holdMax) held += (held.last().first + holdMax) to held.last().second
+                while (changed[k].first - held.last().first > holdMax && held.size <= RingEffect.MAX_KEYFRAMES) {
+                    held += (held.last().first + holdMax) to held.last().second
+                }
+                if (held.size > RingEffect.MAX_KEYFRAMES) break
                 held += changed[k]
             }
             held

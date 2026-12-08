@@ -159,4 +159,10 @@ class CountdownRingTest {
             }
         }
     }
+
+    @Test
+    fun `effect with zero leds returns empty effect without throwing`() {
+        val effect = CountdownRing.effect(total, total, 33L, 0)
+        assertTrue(effect.leds.isEmpty())
+    }
 }
