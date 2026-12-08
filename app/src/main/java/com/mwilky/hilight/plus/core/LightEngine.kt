@@ -83,12 +83,6 @@ class LightEngine {
     // Alerts keep waiting and show once the phone comes out.
     private var inPocket = false
 
-    // Ambient state: the idle render when nothing else is active and battery isn't showing. Always off.
-    private val ambientPattern = "off"
-    private val ambientColor = 0xFF000000
-    private val ambientBrightness = 1.0f
-    private val ambientSpeedMs = 2000L
-
     private data class BatteryConfig(
         val enabled: Boolean,
         val chargingPattern: BatteryPattern,
@@ -1046,6 +1040,15 @@ class LightEngine {
         return forced != true
     }
 
+    /** Opens or reopens the lights session when required, invalidating any cached effect key. */
+    private fun ensureSession() {
+        if (needsSessionReset || !lights.isSessionOpen) {
+            lights.openSession(openPriority)
+            needsSessionReset = false
+            shownEffectKey = null
+        }
+    }
+
     /**
      * Shows [key]'s look as a hardware effect, building it with [build] only when the look
      * changed since it was last sent. Looks that don't move go out as effects too: a frame sent
@@ -1054,11 +1057,7 @@ class LightEngine {
      */
     private fun showEffect(key: List<Any?>, iterations: Int = 0, build: () -> RingEffect) {
         framesDriving = false
-        if (needsSessionReset || !lights.isSessionOpen) {
-            lights.openSession(openPriority)
-            needsSessionReset = false
-            shownEffectKey = null
-        }
+        ensureSession()
         if (key == shownEffectKey && lights.isSessionOpen) return
         val effect = build()
         val shown = lights.playEffect(effect, iterations)
@@ -1079,14 +1078,94 @@ class LightEngine {
     }
 
     /** One loop of a rule pattern, lasting [loopMs], as a hardware effect. */
-    private fun patternEffect(pattern: String, color: Long, brightness: Float, speedMs: Long, loopMs: Long): RingEffect =
+    private fun patternEffect(look: AlertLook, loopMs: Long): RingEffect =
         RingEffect.sample(loopMs, lights.effectPeriodMs, lights.ledCount) { t ->
-            renderer.renderFrame(pattern, color, brightness, speedMs, t, lights.ledCount)
+            renderer.renderFrame(look.pattern, look.color, look.brightness, look.speedMs, t, lights.ledCount)
         }
+
+    private fun batteryFrame(config: BatteryConfig, low: Boolean, elapsedMs: Long, ledCount: Int): IntArray =
+        renderer.renderBatteryFrame(
+            pattern = config.chargingPattern,
+            lowPattern = config.lowPattern,
+            levelPercent = batteryLevel,
+            charging = batteryCharging,
+            full = batteryFull,
+            low = low,
+            autoColor = config.autoColor,
+            fixedColor = config.color,
+            brightness = 1.0f,
+            elapsedTimeMs = elapsedMs,
+            ledCount = ledCount
+        )
 
     /** Loops needed to cover [remainingMs], so a timed alert's effect ends by itself. */
     private fun loopsFor(remainingMs: Long, loopMs: Long): Int =
         ((remainingMs + loopMs - 1) / maxOf(1L, loopMs)).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+
+    private sealed interface RenderTarget {
+        val reason: String
+
+        class Off(override val reason: String) : RenderTarget
+
+        class Pattern(
+            override val reason: String,
+            val look: AlertLook,
+            val elapsedMs: Long,
+            val effectKey: List<Any?>,
+            val effectRemainingMs: Long? = null
+        ) : RenderTarget
+
+        class Split(
+            override val reason: String,
+            val colors: LongArray,
+            val animation: SplitAnimation,
+            val look: SplitLook,
+            val speed: Float,
+            val startedAtMs: Long,
+            val effectKey: List<Any?>,
+            val effectRemainingMs: Long? = null
+        ) : RenderTarget
+
+        class Battery(
+            override val reason: String,
+            val config: BatteryConfig
+        ) : RenderTarget
+
+        class CountdownTarget(
+            override val reason: String,
+            val countdown: Countdown
+        ) : RenderTarget
+
+        class FillTarget(
+            override val reason: String,
+            val fill: Fill,
+            val litCount: Int
+        ) : RenderTarget
+    }
+
+    private fun dndTarget(show: DndShow, now: Long): RenderTarget.Pattern {
+        val spec = show.spec
+        return when (show) {
+            is DndShow.Flash -> {
+                val pattern = if (show.flash.turningOn) PatternRenderer.DND_FLASH_ON else PatternRenderer.DND_FLASH_OFF
+                val elapsed = now - show.flash.startedAtMs
+                RenderTarget.Pattern(
+                    reason = "dnd flash ${if (show.flash.turningOn) "on" else "off"}",
+                    look = spec.look.copy(pattern = pattern, speedMs = PatternRenderer.DND_FLASH_MS),
+                    elapsedMs = elapsed,
+                    effectKey = listOf("dndFlash", show.flash, spec),
+                    effectRemainingMs = PatternRenderer.DND_FLASH_MS - elapsed
+                )
+            }
+            is DndShow.Look -> RenderTarget.Pattern(
+                reason = "dnd ${spec.look.pattern}",
+                look = spec.look,
+                elapsedMs = now - dndActiveSinceMs,
+                effectKey = listOf("dnd", spec, dndActiveSinceMs),
+                effectRemainingMs = spec.showForMs?.let { dndActiveSinceMs + it - now }
+            )
+        }
+    }
 
     private fun tick() {
         synchronized(lock) {
@@ -1195,417 +1274,347 @@ class LightEngine {
             }
             val timer = countdown?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
             val filling = fill?.takeIf { !paused(PauseFeature.NOTIFICATIONS) && it.conditions.isVisible(nowMinutes) }
-            var renderCountdown: Countdown? = null
-            var renderFill: Fill? = null
             nextCountdownStepAtMs = null
-
-            var currentPattern = ambientPattern
-            var currentColor = ambientColor
-            var currentBrightness = ambientBrightness
-            var currentSpeed = ambientSpeedMs
-            var elapsedMs = now
-            var renderBattery = false
-            var renderDnd: DndShow? = null
-            var splitColors: LongArray? = null
-            var splitAnimationShown = splitAnimation
-            var splitLookShown = splitLook
-            var splitSpeedShown = splitSpeed
-            // When a split test is on show: when it started, which its animation counts from.
-            var splitTestStartMs: Long? = null
-            // For the effect route: what identifies the look on show, and how long a timed one has left.
-            var effectKey: List<Any?> = emptyList()
-            var effectRemainingMs: Long? = null
             nextTurnAtMs = null
-
-            var reason = "off"
-            if (test?.split != null) {
-                reason = "test split ${test.split.animation.id} ${test.split.colors.size} arcs"
-                splitColors = test.split.colors.toLongArray()
-                splitAnimationShown = test.split.animation
-                splitLookShown = test.split.look
-                splitSpeedShown = test.split.speed
-                splitTestStartMs = test.startedAtMs
-                effectKey = listOf("test", test)
-                effectRemainingMs = test.expiresAtMs - now
-            } else if (test != null) {
-                reason = "test ${test.look.pattern}"
-                currentPattern = test.look.pattern
-                currentColor = test.look.color
-                currentBrightness = test.look.brightness
-                currentSpeed = test.look.speedMs
-                elapsedMs = now - test.startedAtMs
-                effectKey = listOf("test", test)
-                effectRemainingMs = test.expiresAtMs - now
-            } else if (recording != null) {
-                // Goes over every channel: anything else showing with the camera open would be in
-                // the shot next to it.
-                reason = "recording ${recording.look.pattern} ${hex(recording.look.color)}"
-                currentPattern = recording.look.pattern
-                currentColor = recording.look.color
-                currentBrightness = recording.look.brightness
-                currentSpeed = recording.look.speedMs
-                elapsedMs = now - recording.startedAtMs
-                effectKey = listOf("recording", recording)
-            } else if (dndShow is DndShow.Flash) {
-                // The on/off flash is the answer to the user switching DND, and only lasts a
-                // moment, so it goes over every channel; whatever it covered carries on once
-                // it's done.
-                reason = "dnd flash"
-                renderDnd = dndShow
-            } else {
-                // The channels in the user's order. The first with something to show takes the
-                // ring; one with nothing, paused or hidden by its conditions lets the next through.
-                var shown: LightChannel? = null
-                channels@ for (channel in channelOrder) {
-                    when (channel) {
-                        LightChannel.CALLS -> {
-                            if (call == null || !callVisible) continue@channels
-                            reason = "call ${call.look.pattern} ${hex(call.look.color)}"
-                            currentPattern = call.look.pattern
-                            currentColor = call.look.color
-                            currentBrightness = call.look.brightness
-                            currentSpeed = call.look.speedMs
-                            elapsedMs = now - call.startedAtMs
-                            effectKey = listOf("call", call)
-                        }
-                        LightChannel.IN_CALL -> {
-                            if (inCall == null || !inCallVisible) continue@channels
-                            reason = "on a call ${inCall.look.pattern} ${hex(inCall.look.color)}"
-                            currentPattern = inCall.look.pattern
-                            currentColor = inCall.look.color
-                            currentBrightness = inCall.look.brightness
-                            currentSpeed = inCall.look.speedMs
-                            elapsedMs = now - inCall.startedAtMs
-                            effectKey = listOf("inCall", inCall)
-                        }
-                        LightChannel.GEMINI -> {
-                            if (geminiLook == null) continue@channels
-                            val (state, spec) = geminiLook
-                            reason = "gemini ${state.id} ${spec.look.pattern}"
-                            currentPattern = spec.look.pattern
-                            currentColor = spec.look.color
-                            currentBrightness = spec.look.brightness
-                            currentSpeed = spec.look.speedMs
-                            elapsedMs = now - geminiStateSinceMs
-                            effectKey = listOf("gemini", state, geminiStateSinceMs, spec)
-                        }
-                        LightChannel.NOTIFICATIONS -> {
-                            val eligibleStart = if (activeAlerts.isEmpty()) null else firstEligibleAlertIndex(currentAlertIndex)
-                            if (direct != null && direct.conditions.isNotificationVisible(nowMinutes)) {
-                                reason = "latest-only ${direct.look.pattern} ${hex(direct.look.color)}"
-                                currentPattern = direct.look.pattern
-                                currentColor = direct.look.color
-                                currentBrightness = direct.look.brightness
-                                currentSpeed = direct.look.speedMs
-                                val since = directAlertSinceMs
-                                elapsedMs = if (since != null) now - since else directAlertTimer.elapsedMs(now)
-                                effectKey = listOf("latest", directGeneration, direct)
-                                // Untimed, the effect loops until the alert is cleared.
-                                effectRemainingMs = if (since != null) null else directAlertTimer.remainingMs(now)
-                            } else if (eligibleStart == null) {
-                                continue@channels
-                            } else {
-                                val splitAlerts = if (splitRing) visibleAlertsNewestFirst(nowMinutes) else emptyList()
-                                if (splitAlerts.size >= 2 && splitIntroAlert(splitAlerts, now) != null) {
-                                    // A new arrival announces itself with one loop of its own pattern, timed so
-                                    // the hardware stops by itself; the arcs come back on the next tick after.
-                                    val intro = splitIntro!!
-                                    val alert = splitIntroAlert(splitAlerts, now)!!
-                                    reason = "split intro ${alert.key} ${alert.look.pattern}"
-                                    currentPattern = alert.look.pattern
-                                    currentColor = alert.look.color
-                                    currentBrightness = alert.look.brightness
-                                    currentSpeed = alert.look.speedMs
-                                    elapsedMs = now - intro.startedAtMs
-                                    effectKey = listOf("splitIntro", intro, alert)
-                                    effectRemainingMs = splitIntroMs(alert) - elapsedMs
-                                } else if (splitAlerts.size >= 2) {
-                                    val keys = splitAlerts.take(PatternRenderer.MAX_SPLIT_SEGMENTS).map { it.key }
-                                    if (keys != splitKeys) {
-                                        splitKeys = keys
-                                        splitStartedAtMs = now
-                                    }
-                                    reason = "split ${splitAnimation.id} $keys"
-                                    splitColors = LongArray(minOf(splitAlerts.size, PatternRenderer.MAX_SPLIT_SEGMENTS)) { splitAlerts[it].look.color }
-                                } else {
-                                    val turns = visibleAlertsNewestFirst(nowMinutes)
-                                    reason = "queue ${turns.map { it.key }}"
-                                    if (currentAlertIndex != eligibleStart) {
-                                        currentAlertIndex = eligibleStart
-                                        cycleStartTimeMs = now
-                                    }
-
-                                    // Check if current alert's animation cycle has completed
-                                    val currentAlert = activeAlerts[currentAlertIndex]
-                                    val singleCycleDuration = currentAlert.look.speedMs.coerceAtLeast(300L)
-                                    val alertElapsedInCycle = now - cycleStartTimeMs
-
-                                    if (alertElapsedInCycle >= singleCycleDuration) {
-                                        val next = firstEligibleAlertIndex((currentAlertIndex + 1) % activeAlerts.size)
-                                        currentAlertIndex = next ?: currentAlertIndex
-                                        cycleStartTimeMs = now
-                                    }
-
-                                    val activeAlertToRender = activeAlerts[currentAlertIndex.coerceIn(0, activeAlerts.size - 1)]
-                                    val turnDuration = activeAlertToRender.look.speedMs.coerceAtLeast(300L)
-                                    currentPattern = activeAlertToRender.look.pattern
-                                    currentColor = activeAlertToRender.look.color
-                                    currentBrightness = activeAlertToRender.look.brightness
-                                    currentSpeed = activeAlertToRender.look.speedMs
-
-                                    // Clamp elapsed time strictly within [0, turnDuration]
-                                    elapsedMs = (now - cycleStartTimeMs).coerceIn(0L, turnDuration)
-
-                                    // A lone alert simply loops. With several, each turn is its own effect, sent
-                                    // when the turn starts: one effect holding every turn wouldn't fit the hardware.
-                                    effectKey = if (turns.size <= 1) {
-                                        listOf("queue", activeAlertToRender)
-                                    } else {
-                                        nextTurnAtMs = cycleStartTimeMs + turnDuration
-                                        listOf("turn", currentAlertIndex, cycleStartTimeMs, activeAlertToRender)
-                                    }
-                                }
-                            }
-                        }
-                        LightChannel.PROGRESS -> when {
-                            timer != null -> renderCountdown = timer
-                            filling != null -> renderFill = filling
-                            else -> continue@channels
-                        }
-                        LightChannel.DND -> {
-                            if (dndShow == null) continue@channels
-                            renderDnd = dndShow
-                        }
-                        LightChannel.BATTERY -> {
-                            if (!batteryEligible) continue@channels
-                            renderBattery = true
-                        }
-                    }
-                    shown = channel
-                    break@channels
-                }
-                if (shown == null) {
-                    reason = when {
-                        call != null -> "off (call hidden by conditions)"
-                        inCall != null -> "off (on a call, hidden by conditions)"
-                        direct != null || activeAlerts.isNotEmpty() -> "off (notifications hidden by conditions)"
-                        else -> "off"
-                    }
-                }
-            }
-            if (splitColors == null) splitKeys = null
-
-            if (renderBattery) {
-                reason = when {
-                    batteryCharging -> "battery charging"
-                    batteryFull -> "battery full"
-                    else -> "battery low"
-                }
-            }
-            // The DND layer is drawn as an ordinary pattern, so it takes the pattern route below,
-            // effect or frames, timed so the hardware stops by itself.
-            renderDnd?.let { show ->
-                val spec = show.spec
-                currentColor = spec.look.color
-                currentBrightness = spec.look.brightness
-                when (show) {
-                    is DndShow.Flash -> {
-                        reason = "dnd flash ${if (show.flash.turningOn) "on" else "off"}"
-                        currentPattern = if (show.flash.turningOn) PatternRenderer.DND_FLASH_ON else PatternRenderer.DND_FLASH_OFF
-                        currentSpeed = PatternRenderer.DND_FLASH_MS
-                        elapsedMs = now - show.flash.startedAtMs
-                        effectKey = listOf("dndFlash", show.flash, spec)
-                        effectRemainingMs = PatternRenderer.DND_FLASH_MS - elapsedMs
-                    }
-                    is DndShow.Look -> {
-                        reason = "dnd ${spec.look.pattern}"
-                        currentPattern = spec.look.pattern
-                        currentSpeed = spec.look.speedMs
-                        elapsedMs = now - dndActiveSinceMs
-                        effectKey = listOf("dnd", spec, dndActiveSinceMs)
-                        effectRemainingMs = spec.showForMs?.let { dndActiveSinceMs + it - now }
-                    }
-                }
-            }
-            val timerShown = renderCountdown
-            val fillShown = renderFill
-            if (timerShown != null) reason = "countdown ${timerShown.totalMs / 1000}s timer"
             val count = lights.ledCount
-            val fillLit = fillShown?.let { ProgressFill.litCount(it.fraction, count) }
-            if (fillShown != null) reason = "progress $fillLit/$count ${hex(fillShown.color)}"
-            noteRender(reason)
+
+            val target: RenderTarget = when {
+                test?.split != null -> RenderTarget.Split(
+                    reason = "test split ${test.split.animation.id} ${test.split.colors.size} arcs",
+                    colors = test.split.colors.toLongArray(),
+                    animation = test.split.animation,
+                    look = test.split.look,
+                    speed = test.split.speed,
+                    startedAtMs = test.startedAtMs,
+                    effectKey = listOf("test", test),
+                    effectRemainingMs = test.expiresAtMs - now
+                )
+                test != null -> RenderTarget.Pattern(
+                    reason = "test ${test.look.pattern}",
+                    look = test.look,
+                    elapsedMs = now - test.startedAtMs,
+                    effectKey = listOf("test", test),
+                    effectRemainingMs = test.expiresAtMs - now
+                )
+                recording != null -> RenderTarget.Pattern(
+                    // Goes over every channel: anything else showing with the camera open would be in
+                    // the shot next to it.
+                    reason = "recording ${recording.look.pattern} ${hex(recording.look.color)}",
+                    look = recording.look,
+                    elapsedMs = now - recording.startedAtMs,
+                    effectKey = listOf("recording", recording)
+                )
+                dndShow is DndShow.Flash -> {
+                    // The on/off flash is the answer to the user switching DND, and only lasts a
+                    // moment, so it goes over every channel; whatever it covered carries on once
+                    // it's done.
+                    dndTarget(dndShow, now)
+                }
+                else -> selectChannelTarget(
+                    now = now,
+                    nowMinutes = nowMinutes,
+                    count = count,
+                    call = call,
+                    callVisible = callVisible,
+                    inCall = inCall,
+                    inCallVisible = inCallVisible,
+                    geminiLook = geminiLook,
+                    direct = direct,
+                    timer = timer,
+                    filling = filling,
+                    dndShow = dndShow,
+                    battery = battery,
+                    batteryEligible = batteryEligible
+                )
+            }
+            if (target !is RenderTarget.Split) splitKeys = null
+
+            noteRender(target.reason)
             val useEffects = effectsEnabled()
             framesDriving = !useEffects
             val period = lights.effectPeriodMs
 
-            if (fillShown != null) {
-                if (useEffects) {
-                    // Keyed on what the ring shows, so a bar creeping along within one LED, or the
-                    // app's heartbeat, doesn't send the same look again.
-                    showEffect(listOf("fill", fillShown.key, fillLit, fillShown.color, fillShown.brightness)) {
-                        RingEffect.sample(ProgressFill.LOOP_MS, period, count) { t ->
-                            ProgressFill.frame(fillShown.fraction, fillShown.color, fillShown.brightness, t, count)
+            when (target) {
+                is RenderTarget.Off -> renderOff()
+                is RenderTarget.FillTarget -> {
+                    val f = target.fill
+                    if (useEffects) {
+                        // Keyed on what the ring shows, so a bar creeping along within one LED, or the
+                        // app's heartbeat, doesn't send the same look again.
+                        showEffect(listOf("fill", f.key, target.litCount, f.color, f.brightness)) {
+                            RingEffect.sample(ProgressFill.LOOP_MS, period, count) { t ->
+                                ProgressFill.frame(f.fraction, f.color, f.brightness, t, count)
+                            }
                         }
+                    } else {
+                        shownEffectKey = null
+                        ensureSession()
+                        lights.pushFrame(ProgressFill.frame(f.fraction, f.color, f.brightness, now, count))
                     }
-                    return
                 }
-                shownEffectKey = null
-                if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(openPriority)
-                    needsSessionReset = false
-                }
-                lights.pushFrame(ProgressFill.frame(fillShown.fraction, fillShown.color, fillShown.brightness, now, count))
-                return
-            }
-
-            if (timerShown != null) {
-                val total = timerShown.totalMs
-                val remaining = timerShown.endsAtMs - now
-                val changes = CountdownRing.changesAhead(total, remaining, count)
-                nextCountdownStepAtMs = changes.firstOrNull()?.let { timerShown.endsAtMs - it }
-                if (useEffects) {
-                    // One effect runs as much of the countdown as the hardware will take, so the
-                    // ring keeps draining while the phone sleeps. It is sent again at each step
-                    // while awake, which puts the ring right if the hardware drifted, and when a
-                    // part of a long countdown runs out.
-                    if (countdownEffectEndsAtMs?.let { now >= it } == true) countdownParts++
-                    showEffect(listOf("countdown", timerShown, changes.size, countdownParts), iterations = 1) {
-                        CountdownRing.effect(total, remaining, period, count).also { countdownEffectEndsAtMs = now + it.durationMs }
+                is RenderTarget.CountdownTarget -> {
+                    val c = target.countdown
+                    val total = c.totalMs
+                    val remaining = c.endsAtMs - now
+                    val changes = CountdownRing.changesAhead(total, remaining, count)
+                    nextCountdownStepAtMs = changes.firstOrNull()?.let { c.endsAtMs - it }
+                    if (useEffects) {
+                        // One effect runs as much of the countdown as the hardware will take, so the
+                        // ring keeps draining while the phone sleeps. It is sent again at each step
+                        // while awake, which puts the ring right if the hardware drifted, and when a
+                        // part of a long countdown runs out.
+                        if (countdownEffectEndsAtMs?.let { now >= it } == true) countdownParts++
+                        showEffect(listOf("countdown", c, changes.size, countdownParts), iterations = 1) {
+                            CountdownRing.effect(total, remaining, period, count).also { countdownEffectEndsAtMs = now + it.durationMs }
+                        }
+                        countdownEffectEndsAtMs?.let { partEnd ->
+                            nextCountdownStepAtMs = minOf(nextCountdownStepAtMs ?: partEnd, partEnd)
+                        }
+                    } else {
+                        shownEffectKey = null
+                        ensureSession()
+                        lights.pushFrame(CountdownRing.frame(total, remaining, count))
                     }
-                    countdownEffectEndsAtMs?.let { partEnd ->
-                        nextCountdownStepAtMs = minOf(nextCountdownStepAtMs ?: partEnd, partEnd)
+                }
+                is RenderTarget.Battery -> {
+                    val config = target.config
+                    val low = !batteryCharging && !batteryFull && config.lowWarningEnabled &&
+                        batteryLevel <= config.lowThresholdPercent
+                    if (useEffects) {
+                        val loopMs = PatternRenderer.batteryLoopMs(config.chargingPattern, batteryCharging, batteryFull, low, config.lowPattern)
+                        showEffect(listOf("battery", config, batteryLevel, batteryCharging, batteryFull, low)) {
+                            RingEffect.sample(loopMs, period, count) { t -> batteryFrame(config, low, t, count) }
+                        }
+                    } else {
+                        shownEffectKey = null
+                        ensureSession()
+                        lights.pushFrame(batteryFrame(config, low, now, count))
                     }
-                    return
                 }
-                shownEffectKey = null
-                if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(openPriority)
-                    needsSessionReset = false
-                }
-                lights.pushFrame(CountdownRing.frame(total, remaining, count))
-                return
-            }
-
-            if (renderBattery && battery != null && useEffects) {
-                val low = !batteryCharging && !batteryFull && battery.lowWarningEnabled &&
-                    batteryLevel <= battery.lowThresholdPercent
-                val loopMs = PatternRenderer.batteryLoopMs(battery.chargingPattern, batteryCharging, batteryFull, low, battery.lowPattern)
-                showEffect(listOf("battery", battery, batteryLevel, batteryCharging, batteryFull, low)) {
-                    RingEffect.sample(loopMs, period, count) { t ->
-                        renderer.renderBatteryFrame(
-                            pattern = battery.chargingPattern,
-                            lowPattern = battery.lowPattern,
-                            levelPercent = batteryLevel,
-                            charging = batteryCharging,
-                            full = batteryFull,
-                            low = low,
-                            autoColor = battery.autoColor,
-                            fixedColor = battery.color,
-                            brightness = 1.0f,
-                            elapsedTimeMs = t,
-                            ledCount = count
+                is RenderTarget.Split -> {
+                    if (useEffects) {
+                        val loopMs = PatternRenderer.splitLoopMs(target.animation, target.colors.size, count, target.speed)
+                        val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
+                        showEffect(target.effectKey, iterations) {
+                            RingEffect.sample(loopMs, period, count) { t ->
+                                renderer.renderSplitFrame(target.colors, target.look, t, count, target.animation, target.speed)
+                            }
+                        }
+                    } else {
+                        shownEffectKey = null
+                        ensureSession()
+                        lights.pushFrame(
+                            renderer.renderSplitFrame(
+                                colors = target.colors,
+                                look = target.look,
+                                elapsedTimeMs = now - target.startedAtMs,
+                                ledCount = count,
+                                animation = target.animation,
+                                speed = target.speed
+                            )
                         )
                     }
                 }
-                return
-            }
-
-            if (splitColors != null && useEffects) {
-                val colors = splitColors
-                val animation = splitAnimationShown
-                val look = splitLookShown
-                val speed = splitSpeedShown
-                val loopMs = PatternRenderer.splitLoopMs(animation, colors.size, count, speed)
-                // A test is timed and has its own key, so the real split ring is re-sent after it.
-                val key = if (splitTestStartMs != null) effectKey else listOf("split", colors.toList(), look, animation, speed)
-                val iterations = effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                showEffect(key, iterations) {
-                    RingEffect.sample(loopMs, period, count) { t ->
-                        renderer.renderSplitFrame(colors, look, t, count, animation, speed)
+                is RenderTarget.Pattern -> {
+                    if (target.look.pattern.equals("off", ignoreCase = true)) {
+                        renderOff()
+                    } else if (useEffects) {
+                        val loopMs = target.look.speedMs.coerceAtLeast(200L)
+                        val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
+                        showEffect(target.effectKey, iterations) { patternEffect(target.look, loopMs) }
+                    } else {
+                        shownEffectKey = null
+                        ensureSession()
+                        lights.pushFrame(
+                            renderer.renderFrame(
+                                pattern = target.look.pattern,
+                                colorLong = target.look.color,
+                                brightness = target.look.brightness,
+                                speedMs = target.look.speedMs,
+                                elapsedTimeMs = target.elapsedMs,
+                                ledCount = count
+                            )
+                        )
                     }
                 }
-                return
             }
-
-            if (!currentPattern.equals("off", ignoreCase = true) && useEffects) {
-                val loopMs = currentSpeed.coerceAtLeast(200L)
-                val iterations = effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                val pattern = currentPattern
-                val color = currentColor
-                val brightness = currentBrightness
-                val speed = currentSpeed
-                showEffect(effectKey, iterations) { patternEffect(pattern, color, brightness, speed, loopMs) }
-                return
-            }
-            shownEffectKey = null
-
-            if (renderBattery && battery != null) {
-                if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(openPriority)
-                    needsSessionReset = false
-                }
-                val frame = renderer.renderBatteryFrame(
-                    pattern = battery.chargingPattern,
-                    lowPattern = battery.lowPattern,
-                    levelPercent = batteryLevel,
-                    charging = batteryCharging,
-                    full = batteryFull,
-                    low = !batteryCharging && !batteryFull && battery.lowWarningEnabled &&
-                        batteryLevel <= battery.lowThresholdPercent,
-                    autoColor = battery.autoColor,
-                    fixedColor = battery.color,
-                    brightness = 1.0f,
-                    elapsedTimeMs = now,
-                    ledCount = lights.ledCount
-                )
-                lights.pushFrame(frame)
-                return
-            }
-
-            if (splitColors != null) {
-                if (needsSessionReset || !lights.isSessionOpen) {
-                    lights.openSession(openPriority)
-                    needsSessionReset = false
-                }
-                lights.pushFrame(
-                    renderer.renderSplitFrame(
-                        colors = splitColors,
-                        look = splitLookShown,
-                        elapsedTimeMs = now - (splitTestStartMs ?: splitStartedAtMs),
-                        ledCount = lights.ledCount,
-                        animation = splitAnimationShown,
-                        speed = splitSpeedShown
-                    )
-                )
-                return
-            }
-
-            if (currentPattern.equals("off", ignoreCase = true)) {
-                if (lights.isSessionOpen) {
-                    lights.blank()
-                } else {
-                    lights.retryPendingCloses()
-                }
-                return
-            }
-
-            // Force session acquisition if requested or if not currently open
-            if (needsSessionReset || !lights.isSessionOpen) {
-                lights.openSession(openPriority)
-                needsSessionReset = false
-            }
-
-            val frame = renderer.renderFrame(
-                pattern = currentPattern,
-                colorLong = currentColor,
-                brightness = currentBrightness,
-                speedMs = currentSpeed,
-                elapsedTimeMs = elapsedMs,
-                ledCount = lights.ledCount
-            )
-
-            lights.pushFrame(frame)
         }
+    }
+
+    private fun renderOff() {
+        shownEffectKey = null
+        if (lights.isSessionOpen) {
+            lights.blank()
+        } else {
+            lights.retryPendingCloses()
+        }
+    }
+
+    /** Picks the highest-priority channel in [channelOrder] with something to render. */
+    private fun selectChannelTarget(
+        now: Long,
+        nowMinutes: Int,
+        count: Int,
+        call: CallAlert?,
+        callVisible: Boolean,
+        inCall: CallAlert?,
+        inCallVisible: Boolean,
+        geminiLook: Pair<GeminiState, GeminiLookSpec>?,
+        direct: DirectAlert?,
+        timer: Countdown?,
+        filling: Fill?,
+        dndShow: DndShow?,
+        battery: BatteryConfig?,
+        batteryEligible: Boolean
+    ): RenderTarget {
+        // The channels in the user's order. The first with something to show takes the
+        // ring; one with nothing, paused or hidden by its conditions lets the next through.
+        for (channel in channelOrder) {
+            when (channel) {
+                LightChannel.CALLS -> if (call != null && callVisible) {
+                    return RenderTarget.Pattern(
+                        reason = "call ${call.look.pattern} ${hex(call.look.color)}",
+                        look = call.look,
+                        elapsedMs = now - call.startedAtMs,
+                        effectKey = listOf("call", call)
+                    )
+                }
+                LightChannel.IN_CALL -> if (inCall != null && inCallVisible) {
+                    return RenderTarget.Pattern(
+                        reason = "on a call ${inCall.look.pattern} ${hex(inCall.look.color)}",
+                        look = inCall.look,
+                        elapsedMs = now - inCall.startedAtMs,
+                        effectKey = listOf("inCall", inCall)
+                    )
+                }
+                LightChannel.GEMINI -> if (geminiLook != null) {
+                    val (state, spec) = geminiLook
+                    return RenderTarget.Pattern(
+                        reason = "gemini ${state.id} ${spec.look.pattern}",
+                        look = spec.look,
+                        elapsedMs = now - geminiStateSinceMs,
+                        effectKey = listOf("gemini", state, geminiStateSinceMs, spec)
+                    )
+                }
+                LightChannel.NOTIFICATIONS -> {
+                    selectNotificationTarget(now, nowMinutes, direct)?.let { return it }
+                }
+                LightChannel.PROGRESS -> when {
+                    timer != null -> return RenderTarget.CountdownTarget(
+                        reason = "countdown ${timer.totalMs / 1000}s timer",
+                        countdown = timer
+                    )
+                    filling != null -> {
+                        val lit = ProgressFill.litCount(filling.fraction, count)
+                        return RenderTarget.FillTarget(
+                            reason = "progress $lit/$count ${hex(filling.color)}",
+                            fill = filling,
+                            litCount = lit
+                        )
+                    }
+                }
+                LightChannel.DND -> if (dndShow != null) {
+                    return dndTarget(dndShow, now)
+                }
+                LightChannel.BATTERY -> if (batteryEligible && battery != null) {
+                    val reason = when {
+                        batteryCharging -> "battery charging"
+                        batteryFull -> "battery full"
+                        else -> "battery low"
+                    }
+                    return RenderTarget.Battery(reason = reason, config = battery)
+                }
+            }
+        }
+        val reason = when {
+            call != null -> "off (call hidden by conditions)"
+            inCall != null -> "off (on a call, hidden by conditions)"
+            direct != null || activeAlerts.isNotEmpty() -> "off (notifications hidden by conditions)"
+            else -> "off"
+        }
+        return RenderTarget.Off(reason)
+    }
+
+    private fun selectNotificationTarget(now: Long, nowMinutes: Int, direct: DirectAlert?): RenderTarget? {
+        if (direct != null && direct.conditions.isNotificationVisible(nowMinutes)) {
+            val since = directAlertSinceMs
+            return RenderTarget.Pattern(
+                reason = "latest-only ${direct.look.pattern} ${hex(direct.look.color)}",
+                look = direct.look,
+                elapsedMs = if (since != null) now - since else directAlertTimer.elapsedMs(now),
+                effectKey = listOf("latest", directGeneration, direct),
+                // Untimed, the effect loops until the alert is cleared.
+                effectRemainingMs = if (since != null) null else directAlertTimer.remainingMs(now)
+            )
+        }
+        val eligibleStart = if (activeAlerts.isEmpty()) null else firstEligibleAlertIndex(currentAlertIndex)
+        if (eligibleStart == null) return null
+
+        val splitAlerts = if (splitRing) visibleAlertsNewestFirst(nowMinutes) else emptyList()
+        if (splitAlerts.size >= 2) {
+            val introAlert = splitIntroAlert(splitAlerts, now)
+            if (introAlert != null) {
+                // A new arrival announces itself with one loop of its own pattern, timed so
+                // the hardware stops by itself; the arcs come back on the next tick after.
+                val intro = splitIntro!!
+                val elapsed = now - intro.startedAtMs
+                return RenderTarget.Pattern(
+                    reason = "split intro ${introAlert.key} ${introAlert.look.pattern}",
+                    look = introAlert.look,
+                    elapsedMs = elapsed,
+                    effectKey = listOf("splitIntro", intro, introAlert),
+                    effectRemainingMs = splitIntroMs(introAlert) - elapsed
+                )
+            }
+            val keys = splitAlerts.take(PatternRenderer.MAX_SPLIT_SEGMENTS).map { it.key }
+            if (keys != splitKeys) {
+                splitKeys = keys
+                splitStartedAtMs = now
+            }
+            val colors = LongArray(minOf(splitAlerts.size, PatternRenderer.MAX_SPLIT_SEGMENTS)) { splitAlerts[it].look.color }
+            return RenderTarget.Split(
+                reason = "split ${splitAnimation.id} $keys",
+                colors = colors,
+                animation = splitAnimation,
+                look = splitLook,
+                speed = splitSpeed,
+                startedAtMs = splitStartedAtMs,
+                effectKey = listOf("split", colors.toList(), splitLook, splitAnimation, splitSpeed)
+            )
+        }
+
+        val turns = visibleAlertsNewestFirst(nowMinutes)
+        if (currentAlertIndex != eligibleStart) {
+            currentAlertIndex = eligibleStart
+            cycleStartTimeMs = now
+        }
+
+        // Check if current alert's animation cycle has completed
+        val currentAlert = activeAlerts[currentAlertIndex]
+        val singleCycleDuration = currentAlert.look.speedMs.coerceAtLeast(300L)
+        if (now - cycleStartTimeMs >= singleCycleDuration) {
+            val next = firstEligibleAlertIndex((currentAlertIndex + 1) % activeAlerts.size)
+            currentAlertIndex = next ?: currentAlertIndex
+            cycleStartTimeMs = now
+        }
+
+        val activeAlertToRender = activeAlerts[currentAlertIndex.coerceIn(0, activeAlerts.size - 1)]
+        val turnDuration = activeAlertToRender.look.speedMs.coerceAtLeast(300L)
+        // A lone alert simply loops. With several, each turn is its own effect, sent
+        // when the turn starts: one effect holding every turn wouldn't fit the hardware.
+        val effectKey = if (turns.size <= 1) {
+            listOf("queue", activeAlertToRender)
+        } else {
+            nextTurnAtMs = cycleStartTimeMs + turnDuration
+            listOf("turn", currentAlertIndex, cycleStartTimeMs, activeAlertToRender)
+        }
+        return RenderTarget.Pattern(
+            reason = "queue ${turns.map { it.key }}",
+            look = activeAlertToRender.look,
+            // Clamp elapsed time strictly within [0, turnDuration]
+            elapsedMs = (now - cycleStartTimeMs).coerceIn(0L, turnDuration),
+            effectKey = effectKey
+        )
     }
 
     /**
