@@ -114,14 +114,25 @@ class GeminiWatcher(private val onState: (GeminiState?) -> Unit) {
     private fun geminiUid(): Int? {
         var p: java.lang.Process? = null
         return try {
-            p = Runtime.getRuntime().exec(arrayOf("cmd", "package", "list", "packages", "-U", GEMINI_PACKAGE))
-            val output = p.inputStream.bufferedReader().use { it.readText() }
-            if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly()
-            output.lineSequence()
-                .firstOrNull { it.startsWith("package:$GEMINI_PACKAGE ") }
-                ?.substringAfter("uid:")
-                ?.trim()
-                ?.toIntOrNull()
+            val started = ProcessBuilder("cmd", "package", "list", "packages", "--user", "0", "-U", GEMINI_PACKAGE)
+                .redirectErrorStream(true)
+                .start()
+            p = started
+            var output = ""
+            val reader = Thread({
+                output = runCatching { started.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+            }, "HiLightPlus-GeminiUid").apply {
+                isDaemon = true
+                start()
+            }
+            if (!started.waitFor(5, TimeUnit.SECONDS)) {
+                started.destroyForcibly()
+                reader.join(500)
+                DebugLog.w(TAG, "Timed out looking up Gemini's UID")
+                return null
+            }
+            reader.join(500)
+            parseUid(output)
         } catch (t: Throwable) {
             DebugLog.w(TAG, "Couldn't look up Gemini's UID: ${t.message}")
             null
@@ -135,5 +146,20 @@ class GeminiWatcher(private val onState: (GeminiState?) -> Unit) {
         const val GEMINI_PACKAGE = "com.google.android.googlequicksearchbox"
         private const val RETRY_MS = 5_000L
         private const val MAX_RETRY_MS = 60_000L
+        private const val PER_USER_RANGE = 100_000
+
+        /**
+         * Parses [packageName]'s UID from `cmd package list packages -U` output. Devices with a
+         * Work Profile or Private Space list comma-separated UIDs; prefer user 0's primary UID.
+         */
+        internal fun parseUid(output: String, packageName: String = GEMINI_PACKAGE): Int? {
+            val uids = output.lineSequence()
+                .firstOrNull { it.startsWith("package:$packageName ") }
+                ?.substringAfter("uid:", missingDelimiterValue = "")
+                ?.split(',')
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                .orEmpty()
+            return uids.firstOrNull { it < PER_USER_RANGE } ?: uids.firstOrNull()
+        }
     }
 }
