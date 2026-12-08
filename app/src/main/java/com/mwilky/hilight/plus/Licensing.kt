@@ -14,6 +14,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,11 +24,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 
 /**
  * Trial-then-one-off-purchase licensing.
@@ -64,9 +68,12 @@ class Licensing(
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val priceText = MutableStateFlow<String?>(null)
+    @Volatile
     private var productDetails: ProductDetails? = null
+    @Volatile
+    private var pendingPurchaseActivity: WeakReference<Activity>? = null
 
-    // Re-evaluates once a minute so an expiring trial is noticed while the app is running.
+    // Re-evaluates once a minute while on trial so expiry is noticed; stops once purchased.
     private val clock = flow {
         while (true) {
             emit(System.currentTimeMillis())
@@ -74,10 +81,15 @@ class Licensing(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val trialClock = store.isPurchased.flatMapLatest { purchased ->
+        if (purchased) flowOf(System.currentTimeMillis()) else clock
+    }
+
     val status: StateFlow<Status> = combine(
         store.isPurchased,
         store.trialStartMillis,
-        clock,
+        trialClock,
         priceText
     ) { purchased, trialStart, now, price -> Status(purchased, trialStart, now, price) }
         .stateIn(
@@ -105,14 +117,28 @@ class Licensing(
                 if (state == DaemonBridge.State.CONNECTED) syncTrialStart()
             }
         }
+        connectBilling()
+    }
+
+    private fun connectBilling() {
         billing.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
                 if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                     DebugLog.w(TAG, "Billing setup failed: ${result.debugMessage}")
+                    pendingPurchaseActivity = null
                     return
                 }
                 refreshPurchases()
-                queryProductDetails(onReady = null)
+                val pending = pendingPurchaseActivity
+                pendingPurchaseActivity = null
+                queryProductDetails(
+                    onReady = if (pending != null) { details ->
+                        val act = pending.get()
+                        if (act != null && !act.isFinishing && !act.isDestroyed) {
+                            launchBillingFlow(act, details)
+                        }
+                    } else null
+                )
             }
 
             override fun onBillingServiceDisconnected() {
@@ -152,13 +178,25 @@ class Licensing(
         }
     }
 
-    /** Starts the Play purchase sheet. Fetches product details first if they haven't loaded yet. */
+    /** Starts the Play purchase sheet. Reconnects and fetches product details first if needed. */
     fun purchase(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (!billing.isReady) {
+            pendingPurchaseActivity = WeakReference(activity)
+            connectBilling()
+            return
+        }
         val details = productDetails
         if (details != null) {
             launchBillingFlow(activity, details)
         } else {
-            queryProductDetails(onReady = { launchBillingFlow(activity, it) })
+            val ref = WeakReference(activity)
+            queryProductDetails(onReady = { loaded ->
+                val act = ref.get()
+                if (act != null && !act.isFinishing && !act.isDestroyed) {
+                    launchBillingFlow(act, loaded)
+                }
+            })
         }
     }
 
