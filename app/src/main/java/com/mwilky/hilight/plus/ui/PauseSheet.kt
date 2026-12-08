@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PauseSheet(onDone: () -> Unit, viewModel: PauseViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val s = state ?: return
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
@@ -83,15 +84,13 @@ fun PauseSheet(onDone: () -> Unit, viewModel: PauseViewModel = viewModel()) {
     }
 
     ModalBottomSheet(onDismissRequest = onDone, sheetState = sheetState) {
-        state?.let { s ->
-            PauseSheetContent(
-                state = s,
-                onToggle = viewModel::toggle,
-                onSelectDuration = viewModel::selectDuration,
-                onPause = { viewModel.start(onStarted = ::close) },
-                onCancel = ::close
-            )
-        }
+        PauseSheetContent(
+            state = s,
+            onToggle = viewModel::toggle,
+            onSelectDuration = viewModel::selectDuration,
+            onPause = { viewModel.start(onStarted = ::close) },
+            onCancel = ::close
+        )
     }
 }
 
@@ -140,22 +139,25 @@ fun PauseSheetContent(
             }
         }
 
-        Text(stringResource(R.string.pause_sheet_what), style = MaterialTheme.typography.titleMedium)
-        val options: List<PauseFeature?> = listOf(null) + state.available
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.chunked(FEATURE_COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { feature ->
-                        PauseFeatureCard(
-                            label = feature?.let { stringResource(it.titleRes) } ?: stringResource(R.string.pause_everything),
-                            icon = pauseFeatureIcon(feature),
-                            selected = if (feature == null) state.selection == PauseFeature.ALL
-                            else state.selection != PauseFeature.ALL && feature in state.selection,
-                            onClick = { onToggle(feature) },
-                            modifier = Modifier.weight(1f)
-                        )
+        // Only offer per-feature selection when there's more than one enabled feature to choose between.
+        if (state.available.size > 1) {
+            Text(stringResource(R.string.pause_sheet_what), style = MaterialTheme.typography.titleMedium)
+            val options: List<PauseFeature?> = listOf(null) + state.available
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.chunked(FEATURE_COLUMNS).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { feature ->
+                            PauseFeatureCard(
+                                label = feature?.let { stringResource(it.titleRes) } ?: stringResource(R.string.pause_everything),
+                                icon = pauseFeatureIcon(feature),
+                                selected = if (feature == null) state.selection == PauseFeature.ALL
+                                else state.selection != PauseFeature.ALL && feature in state.selection,
+                                onClick = { onToggle(feature) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(FEATURE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(FEATURE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

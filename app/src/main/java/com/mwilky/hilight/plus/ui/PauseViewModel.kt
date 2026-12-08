@@ -64,8 +64,12 @@ class PauseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectDuration(duration: PauseDuration) = _state.update { it?.copy(duration = duration) }
 
+    private var starting = false
+
     fun start(onStarted: () -> Unit) {
         val s = _state.value ?: return
+        if (starting) return
+        starting = true
         viewModelScope.launch {
             store.startPause(s.selection, s.duration, s.duration.endMillis(System.currentTimeMillis(), s.morningMinutes))
             onStarted()
