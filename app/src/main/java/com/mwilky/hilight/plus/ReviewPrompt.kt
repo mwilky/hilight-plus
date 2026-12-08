@@ -67,7 +67,8 @@ internal object ReviewPrompt {
                 litAlerts = store.litAlertCount.first(),
                 hasCustomRule = snapshot.contactRules.isNotEmpty() ||
                     snapshot.messageContactRules.isNotEmpty() ||
-                    snapshot.appRules.isNotEmpty(),
+                    snapshot.appRules.isNotEmpty() ||
+                    snapshot.textRules.isNotEmpty(),
                 entitled = controller.licensing.status.value.entitled,
                 connected = controller.daemon.state.value == DaemonBridge.State.CONNECTED,
                 lastRequestMs = lastRequest
@@ -75,11 +76,12 @@ internal object ReviewPrompt {
         }
         if (!due) return
 
-        // Recorded first, so a request Play turns down isn't retried on every resume.
-        store.setReviewRequestedMillis(now)
         try {
             val manager = ReviewManagerFactory.create(activity)
             val info = manager.requestReviewFlow().await()
+            if (activity.isFinishing || activity.isDestroyed) return
+            // Recorded once Play accepts the request, so an unavailable Play Store doesn't burn the cooldown.
+            store.setReviewRequestedMillis(now)
             // Logged before launching: the sheet pauses this activity, which cancels this coroutine.
             DebugLog.i(TAG, "Asked Play for the review sheet (after purchase: $afterPurchase)")
             manager.launchReviewFlow(activity, info).await()
