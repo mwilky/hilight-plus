@@ -50,10 +50,14 @@ object PocketDetector {
     private var coveredAtMs = 0L
     private var settled = false
 
+    private val reportLock = Any()
+    private var lastReportedInPocket = false
+
     @Volatile
     var inPocket: Boolean = false
         private set
 
+    @Volatile
     var onPocketChanged: ((inPocket: Boolean) -> Unit)? = null
 
     /** Binary proximity sensors report either 0 or their maximum range. */
@@ -74,27 +78,51 @@ object PocketDetector {
     }
 
     /** Follows the pocket mode setting. Off stops the sensor and reports out of a pocket. */
-    @Synchronized
     fun setEnabled(context: Context, enabled: Boolean) {
-        appContext = context.applicationContext
-        if (this.enabled == enabled) return
-        this.enabled = enabled
-        if (enabled && tokens.isNotEmpty()) startLocked() else if (!enabled) stopLocked()
+        val stopped = synchronized(this) {
+            appContext = context.applicationContext
+            if (this.enabled == enabled) return
+            this.enabled = enabled
+            if (enabled && tokens.isNotEmpty()) {
+                startLocked()
+                false
+            } else if (!enabled) {
+                stopLocked()
+                true
+            } else {
+                false
+            }
+        }
+        if (stopped) {
+            DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_POCKET)
+            dispatchPocketState()
+        }
     }
 
     /** Starts or keeps the sensor running for [token] while it has something that could light. */
-    @Synchronized
     fun retain(context: Context, token: String) {
-        appContext = context.applicationContext
-        if (!tokens.add(token)) return
-        if (tokens.size == 1 && enabled) startLocked()
+        synchronized(this) {
+            appContext = context.applicationContext
+            if (!tokens.add(token)) return
+            if (tokens.size == 1 && enabled) startLocked()
+        }
     }
 
     /** Drops [token]. The sensor stops when nothing could light any more. */
-    @Synchronized
     fun release(token: String) {
-        if (!tokens.remove(token)) return
-        if (tokens.isEmpty()) stopLocked()
+        val stopped = synchronized(this) {
+            if (!tokens.remove(token)) return
+            if (tokens.isEmpty()) {
+                stopLocked()
+                true
+            } else {
+                false
+            }
+        }
+        if (stopped) {
+            DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_POCKET)
+            dispatchPocketState()
+        }
     }
 
     /** Orientation changed while the sensor is covered: face down on a table isn't a pocket. */
@@ -103,22 +131,29 @@ object PocketDetector {
     }
 
     private fun evaluate() {
-        val pocketed = synchronized(this) {
-            settled && isPocketed(
+        synchronized(this) {
+            inPocket = settled && isPocketed(
                 covered,
                 DeviceOrientationDetector.lastKnownFaceDown,
                 wasPocketed = inPocket,
                 coveredForMs = SystemClock.elapsedRealtime() - coveredAtMs
             )
         }
-        report(pocketed)
+        dispatchPocketState()
     }
 
-    private fun report(pocketed: Boolean) {
-        if (inPocket == pocketed) return
-        inPocket = pocketed
-        DebugLog.i(TAG, "In pocket -> $pocketed")
-        onPocketChanged?.invoke(pocketed)
+    /**
+     * Serializes listener notifications outside the state monitor and always delivers the latest
+     * [inPocket] value, so a stale evaluation can never report `true` after [stopLocked].
+     */
+    private fun dispatchPocketState() {
+        synchronized(reportLock) {
+            val current = inPocket
+            if (lastReportedInPocket == current) return
+            lastReportedInPocket = current
+            DebugLog.i(TAG, "In pocket -> $current")
+            onPocketChanged?.invoke(current)
+        }
     }
 
     private fun startLocked() {
@@ -137,7 +172,7 @@ object PocketDetector {
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hilight-plus:pocket")
             ?.apply { setReferenceCounted(false) }
         val maximumRange = sensor.maximumRange
-        listener = object : SensorEventListener {
+        val proxListener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
                 if (event == null) return
                 onCoveredChanged(context, isCovered(event.values[0], maximumRange))
@@ -145,8 +180,13 @@ object PocketDetector {
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
+        if (!manager.registerListener(proxListener, sensor, SensorManager.SENSOR_DELAY_NORMAL, handler)) {
+            wakeLock = null
+            DebugLog.w(TAG, "Failed to register proximity sensor listener; pocket mode unavailable")
+            return
+        }
+        listener = proxListener
         sensorManager = manager
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, handler)
         DebugLog.i(TAG, "Started pocket monitoring (wake-up=${sensor.isWakeUpSensor})")
     }
 
@@ -161,14 +201,18 @@ object PocketDetector {
                 // Keeps the CPU up until the settle check, so gravity readings arrive and it
                 // sees whether the phone went face down rather than into a pocket.
                 runCatching { wakeLock?.acquire(SETTLE_MS + 500L) }
-                DeviceOrientationDetector.retainMonitoring(context, DeviceOrientationDetector.TOKEN_POCKET)
                 handler.postDelayed(settle, SETTLE_MS)
             } else {
-                DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_POCKET)
+                inPocket = false
             }
         }
         DebugLog.d(TAG, "Proximity covered=$nowCovered")
-        if (!nowCovered) report(false)
+        if (nowCovered) {
+            DeviceOrientationDetector.retainMonitoring(context, DeviceOrientationDetector.TOKEN_POCKET)
+        } else {
+            DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_POCKET)
+            dispatchPocketState()
+        }
     }
 
     private fun stopLocked() {
@@ -179,10 +223,9 @@ object PocketDetector {
         sensorManager = null
         covered = false
         settled = false
-        DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_POCKET)
+        inPocket = false
         wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
         wakeLock = null
         if (wasRunning) DebugLog.i(TAG, "Stopped pocket monitoring")
-        report(false)
     }
 }

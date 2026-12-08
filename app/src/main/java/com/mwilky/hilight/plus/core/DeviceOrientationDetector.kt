@@ -51,6 +51,7 @@ object DeviceOrientationDetector {
     private var lastReportedFaceDown: Boolean? = null
     private var flipWakeLock: PowerManager.WakeLock? = null
     private var tiltListener: SensorEventListener? = null
+    private var pendingTiltCheck: Runnable? = null
 
     @Volatile
     var lastKnownFaceDown: Boolean = false
@@ -88,6 +89,7 @@ object DeviceOrientationDetector {
             "missed one-off readings=$missedSamples, unanswered in a row=$unanswered, stalled=${_motionStalled.value}"
     }
 
+    @Volatile
     var onOrientationChanged: ((isFaceDown: Boolean) -> Unit)? = null
 
     /**
@@ -121,8 +123,9 @@ object DeviceOrientationDetector {
                 val x = event.values[0]
                 val y = event.values[1]
                 val z = event.values[2]
-                rememberFaceDown(isEventFaceDown(x, y, z))
-                deferred.complete(lastKnownFaceDown)
+                val faceDown = isEventFaceDown(x, y, z)
+                rememberFaceDown(faceDown)
+                deferred.complete(faceDown)
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -143,9 +146,8 @@ object DeviceOrientationDetector {
                 deferred.await()
             } ?: run {
                 // Silent until now: a sensor that never answers looks exactly like "not face down".
-                missedSamples++
-                DebugLog.w(TAG, "No orientation reading within ${timeoutMs}ms; keeping isFaceDown=$lastKnownFaceDown (missed $missedSamples)")
-                noteUnanswered()
+                val missed = noteMissedSample()
+                DebugLog.w(TAG, "No orientation reading within ${timeoutMs}ms; keeping isFaceDown=$lastKnownFaceDown (missed $missed)")
                 lastKnownFaceDown
             }
         } finally {
@@ -188,6 +190,7 @@ object DeviceOrientationDetector {
     }
 
     /** A real reading: also ends a stall. */
+    @Synchronized
     private fun rememberFaceDown(faceDown: Boolean) {
         lastKnownFaceDown = faceDown
         lastSampleElapsedMs = SystemClock.elapsedRealtime()
@@ -199,7 +202,18 @@ object DeviceOrientationDetector {
     }
 
     @Synchronized
+    private fun noteMissedSample(): Int {
+        missedSamples++
+        noteUnansweredLocked()
+        return missedSamples
+    }
+
+    @Synchronized
     private fun noteUnanswered() {
+        noteUnansweredLocked()
+    }
+
+    private fun noteUnansweredLocked() {
         unanswered++
         if (unanswered >= STALL_AFTER && !_motionStalled.value) {
             _motionStalled.value = true
@@ -223,11 +237,10 @@ object DeviceOrientationDetector {
         lastReportedFaceDown = null
         // Keeps the CPU up after a tilt or flip, so gravity readings arrive and the daemon can
         // put the new look on the ring before the phone sleeps again.
-        flipWakeLock = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+        val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hilight-plus:flip")
             ?.apply { setReferenceCounted(false) }
-        activeSensorManager = sensorManager
-        activeListener = object : SensorEventListener {
+        val gravityListener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
                 if (event == null) return
                 val x = event.values[0]
@@ -235,10 +248,18 @@ object DeviceOrientationDetector {
                 val z = event.values[2]
                 val faceDown = isEventFaceDown(x, y, z)
 
-                rememberFaceDown(faceDown)
-                if (faceDown != lastReportedFaceDown) {
-                    lastReportedFaceDown = faceDown
-                    runCatching { flipWakeLock?.acquire(FLIP_WAKE_MS) }
+                val changed = synchronized(this@DeviceOrientationDetector) {
+                    if (activeListener !== this) return@synchronized false
+                    rememberFaceDown(faceDown)
+                    if (faceDown != lastReportedFaceDown) {
+                        lastReportedFaceDown = faceDown
+                        runCatching { flipWakeLock?.acquire(FLIP_WAKE_MS) }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (changed) {
                     DebugLog.i(TAG, "Device orientation flipped -> isFaceDown=$faceDown")
                     onOrientationChanged?.invoke(faceDown)
                 }
@@ -247,8 +268,16 @@ object DeviceOrientationDetector {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
 
-        monitoringRegistered = sensorManager.registerListener(activeListener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        val registered = sensorManager.registerListener(gravityListener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        monitoringRegistered = registered
         tiltRegistered = null
+        if (!registered) {
+            DebugLog.w(TAG, "Failed to register gravity sensor listener; skipping orientation monitoring")
+            return
+        }
+        flipWakeLock = wakeLock
+        activeSensorManager = sensorManager
+        activeListener = gravityListener
 
         // Gravity doesn't wake the CPU: while the phone sleeps its readings wait for something
         // else to wake it, so a flip would go unseen. The wake-up tilt detector fires in the
@@ -256,27 +285,42 @@ object DeviceOrientationDetector {
         val tilt = sensorManager.getSensorList(Sensor.TYPE_ALL)
             .firstOrNull { it.stringType == TILT_DETECTOR && it.isWakeUpSensor }
         if (tilt != null) {
-            tiltListener = object : SensorEventListener {
+            val wakeTiltListener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent?) {
-                    runCatching { flipWakeLock?.acquire(FLIP_WAKE_MS) }
+                    val toFlush = synchronized(this@DeviceOrientationDetector) {
+                        val listener = activeListener ?: return
+                        runCatching { flipWakeLock?.acquire(FLIP_WAKE_MS) }
+                        val tiltAtMs = SystemClock.elapsedRealtime()
+                        pendingTiltCheck?.let { handler.removeCallbacks(it) }
+                        // Gravity arrives several times a second while awake, so a tilt with none
+                        // after it means the readings have stopped, not that the phone is still.
+                        val check = Runnable {
+                            synchronized(this@DeviceOrientationDetector) {
+                                if (activeListener === listener && lastSampleElapsedMs < tiltAtMs) {
+                                    noteUnansweredLocked()
+                                }
+                            }
+                        }
+                        pendingTiltCheck = check
+                        handler.postDelayed(check, TILT_ANSWER_MS)
+                        listener
+                    }
                     DebugLog.d(TAG, "Tilt detected, reading orientation")
-                    val tiltAtMs = SystemClock.elapsedRealtime()
-                    activeListener?.let { sensorManager.flush(it) }
-                    // Gravity arrives several times a second while awake, so a tilt with none
-                    // after it means the readings have stopped, not that the phone is still.
-                    handler.postDelayed({
-                        if (activeListener != null && lastSampleElapsedMs < tiltAtMs) noteUnanswered()
-                    }, TILT_ANSWER_MS)
+                    sensorManager.flush(toFlush)
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
-            tiltRegistered = sensorManager.registerListener(tiltListener, tilt, SensorManager.SENSOR_DELAY_NORMAL)
+            val tiltOk = sensorManager.registerListener(wakeTiltListener, tilt, SensorManager.SENSOR_DELAY_NORMAL)
+            tiltRegistered = tiltOk
+            if (tiltOk) tiltListener = wakeTiltListener
         }
         DebugLog.i(TAG, "Started orientation monitoring for pending alerts (gravity registered=$monitoringRegistered, tilt wake-up=$tiltRegistered)")
     }
 
     private fun stopMonitoringLocked() {
+        pendingTiltCheck?.let { handler.removeCallbacks(it) }
+        pendingTiltCheck = null
         tiltListener?.let { activeSensorManager?.unregisterListener(it) }
         tiltListener = null
         activeListener?.let {
