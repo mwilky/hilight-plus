@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -32,8 +33,13 @@ class SeenChannels private constructor(private val appContext: Context) {
     suspend fun record(packageName: String, channelId: String, name: String) {
         val cacheKey = "$packageName/$channelId"
         if (known[cacheKey] == name) return
+        val key = keyFor(packageName)
+        val existing = decodeSeenChannels(appContext.channelStore.data.first()[key]).associate { it.id to it.name }
+        if (existing[channelId] == name) {
+            known[cacheKey] = name
+            return
+        }
         appContext.channelStore.edit { prefs ->
-            val key = keyFor(packageName)
             val channels = decodeSeenChannels(prefs[key]).associate { it.id to it.name } + (channelId to name)
             prefs[key] = encodeSeenChannels(channels.map { (id, channelName) -> SeenChannel(id, channelName) })
         }
