@@ -3,7 +3,6 @@
 package com.mwilky.hilight.plus.ui
 
 import android.Manifest
-import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -39,11 +38,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.DaemonBridge
-import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.R
-import com.mwilky.hilight.plus.adb.ConnectSetup
-import com.mwilky.hilight.plus.adb.DevSettings
 import com.mwilky.hilight.plus.adb.PairingPhase
 import com.mwilky.hilight.plus.adb.SetupIntents
 import com.mwilky.hilight.plus.adb.SetupState
@@ -51,8 +48,6 @@ import com.mwilky.hilight.plus.adb.SetupStep
 import com.mwilky.hilight.plus.ui.diagnostics.AdbTimeoutCard
 import com.mwilky.hilight.plus.ui.diagnostics.ButtonLabel
 import com.mwilky.hilight.plus.ui.diagnostics.ConnectionStatusCard
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The Shizuku card's actions, for the "Already use Shizuku?" option. */
 data class ShizukuActions(
@@ -71,26 +66,28 @@ private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NE
  * counts a Shizuku connection as done.
  */
 @Composable
-internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
+internal fun ConnectStep(
+    allowShizuku: Boolean,
+    viewModel: ConnectViewModel = viewModel()
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val setup = remember { ConnectSetup.get(context.applicationContext as Application) }
-    val setupState by setup.state.collectAsStateWithLifecycle()
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
-    val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
-    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
+    val setupState by viewModel.setupState.collectAsStateWithLifecycle()
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val connectionMethod by viewModel.connectionMethod.collectAsStateWithLifecycle()
+    val connectionError by viewModel.connectionError.collectAsStateWithLifecycle()
+    val adbTimeoutDisabled by viewModel.adbTimeoutDisabled.collectAsStateWithLifecycle()
     var showShizuku by rememberSaveable { mutableStateOf(false) }
     var notificationsAllowed by remember { mutableStateOf(canNotify(context)) }
     var askedPermissions by rememberSaveable { mutableStateOf(false) }
     var awaitingPermissions by rememberSaveable { mutableStateOf(false) }
-    val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         awaitingPermissions = false
         notificationsAllowed = canNotify(context)
-        setup.allowDiscovery(true)
+        viewModel.allowDiscovery(true)
     }
 
     DisposableEffect(Unit) {
@@ -100,20 +97,24 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
         if (needed.isNotEmpty() && !askedPermissions) {
             askedPermissions = true
             awaitingPermissions = true
-            setup.allowDiscovery(false)
+            viewModel.allowDiscovery(false)
             permissionLauncher.launch(needed.toTypedArray())
         } else if (!awaitingPermissions) {
-            setup.allowDiscovery(true)
+            viewModel.allowDiscovery(true)
         }
-        setup.start()
+        viewModel.startSetup()
         onDispose {
-            if (activity?.isChangingConfigurations != true) setup.stop()
+            if (activity?.isChangingConfigurations != true) viewModel.stopSetup()
         }
     }
     LifecycleResumeEffect(Unit) {
         notificationsAllowed = canNotify(context)
-        setup.update()
+        viewModel.updateSetup()
+        viewModel.refreshAdbTimeout()
         onPauseOrDispose { }
+    }
+    LaunchedEffect(connectionState) {
+        viewModel.refreshAdbTimeout()
     }
 
     fun openStep(step: SetupStep) {
@@ -130,44 +131,18 @@ internal fun ConnectStep(controller: LightController, allowShizuku: Boolean) {
         showShizuku = showShizuku,
         onToggleShizuku = { showShizuku = !showShizuku },
         onOpenStep = ::openStep,
-        onSubmitCode = setup::submitCode,
-        onRetry = setup::retry,
+        onSubmitCode = viewModel::submitCode,
+        onRetry = viewModel::retrySetup,
         adbTimeoutDisabled = adbTimeoutDisabled,
         onOpenAdbTimeout = { SetupIntents.open(context, SetupIntents.adbAuthorizationTimeout(context)) },
         shizukuActions = ShizukuActions(
-            onPause = { controller.daemon.unbind() },
-            onResume = { controller.daemon.connectManually() },
-            onRequestPermission = { controller.daemon.requestPermission() },
-            onOpenApp = { controller.daemon.openShizukuApp(context) },
-            onRestartApp = { controller.daemon.restartApp(context) }
+            onPause = viewModel::disconnectDaemon,
+            onResume = viewModel::connectDaemon,
+            onRequestPermission = viewModel::requestShizukuPermission,
+            onOpenApp = { viewModel.openShizukuApp(context) },
+            onRestartApp = { viewModel.restartApp(context) }
         )
     )
-}
-
-/**
- * Whether Developer options' "Disable adb authorization timeout" is on, read again each time the
- * screen comes back (from Developer options, say). Through the daemon when the app can't read it.
- */
-@Composable
-internal fun rememberAdbTimeoutDisabled(daemon: DaemonBridge): Boolean {
-    val appContext = LocalContext.current.applicationContext
-    val connectionState by daemon.state.collectAsStateWithLifecycle()
-    var resumeTick by remember { mutableIntStateOf(0) }
-    var disabled by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(Unit) {
-        resumeTick++
-        onPauseOrDispose { }
-    }
-    LaunchedEffect(connectionState, resumeTick) {
-        disabled = withContext(Dispatchers.IO) { readAdbTimeoutDisabled(appContext, daemon) }
-    }
-    return disabled
-}
-
-private fun readAdbTimeoutDisabled(context: Context, daemon: DaemonBridge): Boolean {
-    val raw = DevSettings.readAdbAllowedConnectionTime(context)
-        .getOrElse { daemon.getGlobalString(DevSettings.ADB_ALLOWED_CONNECTION_TIME) }
-    return DevSettings.isAdbAuthTimeoutDisabled(raw)
 }
 
 private fun canNotify(context: Context): Boolean =
@@ -435,19 +410,25 @@ private fun CodeEntry(onSubmit: (String) -> Unit) {
 // =========================================================================
 
 @Composable
-fun ConnectScreen(controller: LightController, onClose: () -> Unit) {
+fun ConnectScreen(
+    onClose: () -> Unit,
+    viewModel: ConnectViewModel = viewModel()
+) {
     val context = LocalContext.current
     // The live connection, not the last setup session's result, which may be out of date.
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
-    val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
-    val pairingLost by controller.daemon.pairingLost.collectAsStateWithLifecycle()
-    var shizukuInstalled by remember { mutableStateOf(controller.daemon.isShizukuInstalled()) }
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val connectionMethod by viewModel.connectionMethod.collectAsStateWithLifecycle()
+    val pairingLost by viewModel.pairingLost.collectAsStateWithLifecycle()
+    val adbTimeoutDisabled by viewModel.adbTimeoutDisabled.collectAsStateWithLifecycle()
+    var shizukuInstalled by remember { mutableStateOf(viewModel.isShizukuInstalled()) }
     LifecycleResumeEffect(Unit) {
-        shizukuInstalled = controller.daemon.isShizukuInstalled()
+        shizukuInstalled = viewModel.isShizukuInstalled()
+        viewModel.refreshAdbTimeout()
         onPauseOrDispose { }
     }
-
-    val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
+    LaunchedEffect(connectionState) {
+        viewModel.refreshAdbTimeout()
+    }
 
     ConnectScreenContent(
         done = connectionState == DaemonBridge.State.CONNECTED && connectionMethod == DaemonBridge.Method.BUILT_IN &&
@@ -455,10 +436,10 @@ fun ConnectScreen(controller: LightController, onClose: () -> Unit) {
         shizukuInstalled = shizukuInstalled,
         adbTimeoutDisabled = adbTimeoutDisabled,
         onOpenAdbTimeout = { SetupIntents.open(context, SetupIntents.adbAuthorizationTimeout(context)) },
-        onOpenShizukuInfo = { controller.daemon.openShizukuAppInfo(context) },
+        onOpenShizukuInfo = { viewModel.openShizukuAppInfo(context) },
         onClose = onClose
     ) {
-        ConnectStep(controller = controller, allowShizuku = false)
+        ConnectStep(allowShizuku = false, viewModel = viewModel)
     }
 }
 

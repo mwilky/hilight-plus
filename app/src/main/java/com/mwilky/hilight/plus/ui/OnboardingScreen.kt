@@ -58,7 +58,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mwilky.hilight.plus.LightController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.Licensing
 import com.mwilky.hilight.plus.NativeHiLightDetector
 import com.mwilky.hilight.plus.R
@@ -125,21 +125,21 @@ internal fun stepStyle(step: OnboardingStep): StepStyle {
 
 @Composable
 fun OnboardingScreen(
-    controller: LightController,
-    onComplete: () -> Unit
+    onComplete: () -> Unit,
+    viewModel: ConnectViewModel = viewModel()
 ) {
     val context = LocalContext.current
     var currentStep by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
     var showConnectSkipDialog by rememberSaveable { mutableStateOf(false) }
 
-    val stockState by NativeHiLightDetector.state.collectAsStateWithLifecycle()
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
-    val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
-    val paired by controller.daemon.wireless.paired.collectAsStateWithLifecycle()
+    val stockState by viewModel.stockState.collectAsStateWithLifecycle()
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val connectionMethod by viewModel.connectionMethod.collectAsStateWithLifecycle()
+    val paired by viewModel.paired.collectAsStateWithLifecycle()
     // A built-in daemon only counts once paired, as on the connect step itself.
     val connected = connectionState == DaemonBridge.State.CONNECTED &&
         (connectionMethod == DaemonBridge.Method.SHIZUKU || paired)
-    val licenseStatus by controller.licensing.status.collectAsStateWithLifecycle()
+    val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
 
     val permissionState = rememberPermissionState()
@@ -194,7 +194,7 @@ fun OnboardingScreen(
                 stockState = stockState,
                 onOpenSettings = { NativeHiLightDetector.openHiLightSettings(context) }
             )
-            OnboardingStep.CONNECT -> ConnectStep(controller = controller, allowShizuku = true)
+            OnboardingStep.CONNECT -> ConnectStep(allowShizuku = true, viewModel = viewModel)
             OnboardingStep.PERMISSIONS -> PermissionsStepContent(
                 permissionState = permissionState,
                 onRequestCallPerms = requestCallPermissions,
@@ -203,7 +203,7 @@ fun OnboardingScreen(
             )
             OnboardingStep.TRIAL -> TrialStepContent(
                 status = licenseStatus,
-                onBuy = { activity?.let { controller.licensing.purchase(it) } }
+                onBuy = { activity?.let(viewModel::purchase) }
             )
         }
     }

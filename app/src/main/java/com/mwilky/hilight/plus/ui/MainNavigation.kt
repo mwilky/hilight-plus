@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,9 +58,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.mwilky.hilight.plus.LightController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.R
-import com.mwilky.hilight.plus.ReviewPrompt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -77,9 +75,9 @@ internal enum class NavTab(val titleRes: Int, val icon: ImageVector) {
 
 @Composable
 internal fun MainAppNavigation(
-    controller: LightController,
     openConnect: Boolean = false,
-    onConnectOpened: () -> Unit = {}
+    onConnectOpened: () -> Unit = {},
+    viewModel: MainViewModel = viewModel()
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(NavTab.HOME) }
     var showConnect by rememberSaveable { mutableStateOf(false) }
@@ -103,10 +101,10 @@ internal fun MainAppNavigation(
         label = "ConnectAnimation"
     ) { connect ->
         if (connect) {
-            ConnectScreen(controller = controller, onClose = { showConnect = false })
+            ConnectScreen(onClose = { showConnect = false })
         } else {
             MainTabs(
-                controller = controller,
+                viewModel = viewModel,
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
                 onSetUpConnection = { showConnect = true }
@@ -117,15 +115,14 @@ internal fun MainAppNavigation(
 
 @Composable
 private fun MainTabs(
-    controller: LightController,
+    viewModel: MainViewModel,
     selectedTab: NavTab,
     onSelectTab: (NavTab) -> Unit,
     onSetUpConnection: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    val promptShown by controller.store.isConnectPromptShown.collectAsStateWithLifecycle(initialValue = true)
+    val promptShown by viewModel.isConnectPromptShown.collectAsStateWithLifecycle(initialValue = true)
     // Checked again each time the tabs come back from the connect screen.
-    val paired = remember { controller.daemon.wireless.isPaired() }
+    val paired = remember { viewModel.isPaired() }
 
     // Play's review sheet, once it's due. Only while the tabs are showing, so it can't cover the
     // connect screen, and held back while the migration sheet is up.
@@ -135,14 +132,14 @@ private fun MainTabs(
     LaunchedEffect(lifecycleOwner, migrationSheetShowing) {
         if (activity == null || migrationSheetShowing) return@LaunchedEffect
         launch {
-            controller.licensing.purchaseCompleted.collect {
+            viewModel.purchaseCompleted.collect {
                 delay(REVIEW_AFTER_PURCHASE_DELAY_MS)
-                ReviewPrompt.maybeAsk(activity, controller, afterPurchase = true)
+                viewModel.maybeAskReview(activity, afterPurchase = true)
             }
         }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             delay(REVIEW_SETTLE_DELAY_MS)
-            ReviewPrompt.maybeAsk(activity, controller)
+            viewModel.maybeAskReview(activity)
         }
     }
 
@@ -150,10 +147,10 @@ private fun MainTabs(
     if (migrationSheetShowing) {
         ConnectMigrationSheet(
             onSwitch = {
-                scope.launch { controller.store.setConnectPromptShown() }
+                viewModel.markConnectPromptShown()
                 onSetUpConnection()
             },
-            onNotNow = { scope.launch { controller.store.setConnectPromptShown() } }
+            onNotNow = viewModel::markConnectPromptShown
         )
     }
 
@@ -180,7 +177,7 @@ private fun MainTabs(
             when (tab) {
                 NavTab.HOME -> HomeScreen(onSetUpConnection = onSetUpConnection)
                 NavTab.CONDITIONS -> ConditionsScreen()
-                NavTab.ABOUT -> AboutScreen(controller = controller, onSetUpConnection = onSetUpConnection)
+                NavTab.ABOUT -> AboutScreen(onSetUpConnection = onSetUpConnection)
             }
         }
     }

@@ -40,17 +40,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.BuildConfig
-import com.mwilky.hilight.plus.DebugLog
-import com.mwilky.hilight.plus.DebugLogStore
-import com.mwilky.hilight.plus.DebugReport
-import com.mwilky.hilight.plus.LightController
 import com.mwilky.hilight.plus.NativeHiLightDetector
 import com.mwilky.hilight.plus.R
 import com.mwilky.hilight.plus.ReviewPrompt
 import com.mwilky.hilight.plus.DaemonBridge
-import com.mwilky.hilight.plus.GeminiSettings
 import com.mwilky.hilight.plus.StockHiLightState
 import com.mwilky.hilight.plus.adb.SetupIntents
 import com.mwilky.hilight.plus.ui.diagnostics.AdbTimeoutCard
@@ -66,28 +63,34 @@ import com.mwilky.hilight.plus.ui.diagnostics.rememberCallPermissionLauncher
 import com.mwilky.hilight.plus.ui.diagnostics.rememberPermissionState
 import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * About & Diagnostics Screen:
  * Displays App Version, System Health diagnostics (ring connection, stock conflict resolver & permissions inspector).
  */
 @Composable
-fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
+fun AboutScreen(
+    onSetUpConnection: () -> Unit,
+    viewModel: AboutViewModel = viewModel()
+) {
     val context = LocalContext.current
-    val stockState by NativeHiLightDetector.state.collectAsStateWithLifecycle()
-    val gemini by controller.store.gemini.collectAsStateWithLifecycle(GeminiSettings())
-    val connectionState by controller.daemon.state.collectAsStateWithLifecycle()
-    val connectionMethod by controller.daemon.method.collectAsStateWithLifecycle()
-    val connectionError by controller.daemon.lastError.collectAsStateWithLifecycle()
-    val adbTimeoutDisabled = rememberAdbTimeoutDisabled(controller.daemon)
-    val licenseStatus by controller.licensing.status.collectAsStateWithLifecycle()
+    val stockState by viewModel.stockState.collectAsStateWithLifecycle()
+    val gemini by viewModel.gemini.collectAsStateWithLifecycle()
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val connectionMethod by viewModel.connectionMethod.collectAsStateWithLifecycle()
+    val connectionError by viewModel.connectionError.collectAsStateWithLifecycle()
+    val adbTimeoutDisabled by viewModel.adbTimeoutDisabled.collectAsStateWithLifecycle()
+    val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAdbTimeout()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(connectionState) {
+        viewModel.refreshAdbTimeout()
+    }
 
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
@@ -103,12 +106,12 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
             repeat(LED_WALK_ROUNDS) {
                 for (i in 0 until 8) {
                     walkingLed = i
-                    controller.testSingleLed(i, LED_WALK_STEP_MS + 200L)
+                    viewModel.testSingleLed(i, LED_WALK_STEP_MS + 200L)
                     delay(LED_WALK_STEP_MS)
                 }
             }
         } finally {
-            controller.cancelTestPattern()
+            viewModel.cancelTestPattern()
             walkingLed = null
         }
     }
@@ -118,60 +121,26 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
             index = index,
             onDismiss = {
                 walkingLed = null
-                controller.cancelTestPattern()
+                viewModel.cancelTestPattern()
             }
         )
     }
 
     // Collected only while this screen is showing, so the log view updates live while watched.
-    val logLines by controller.debugLog.lines.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var isSharingLog by remember { mutableStateOf(false) }
+    val logLines by viewModel.logLines.collectAsStateWithLifecycle()
+    val isSharingLog by viewModel.isSharingLog.collectAsStateWithLifecycle()
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val saved = try {
-                withContext(NonCancellable) {
-                    val backup = controller.store.exportBackup()
-                    withContext(Dispatchers.IO) {
-                        val stream = checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) {
-                            "Couldn't open output stream"
-                        }
-                        stream.bufferedWriter().use { it.write(backup) }
-                    }
-                }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                DebugLog.e(TAG, "Couldn't save the backup", t)
-                false
-            }
+        viewModel.exportBackup(uri) { saved ->
             Toast.makeText(context, if (saved) R.string.about_backup_saved else R.string.about_backup_save_failed, Toast.LENGTH_SHORT).show()
         }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val restored = try {
-                withContext(NonCancellable) {
-                    val backup = withContext(Dispatchers.IO) {
-                        val stream = checkNotNull(context.contentResolver.openInputStream(uri)) {
-                            "Couldn't open input stream"
-                        }
-                        stream.bufferedReader().use { it.readText() }
-                    }
-                    controller.store.restoreBackup(backup)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                DebugLog.e(TAG, "Couldn't read the backup", t)
-                false
-            }
+        viewModel.restoreBackup(uri) { restored ->
             Toast.makeText(context, if (restored) R.string.about_backup_restored else R.string.about_backup_restore_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -189,11 +158,11 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
         connectionState = connectionState,
         connectionMethod = connectionMethod,
         connectionError = connectionError,
-        onPauseConnection = { controller.daemon.unbind() },
-        onResumeConnection = { controller.daemon.connectManually() },
-        onRequestShizukuPermission = { controller.daemon.requestPermission() },
-        onOpenShizukuApp = { controller.daemon.openShizukuApp(context) },
-        onRestartApp = { controller.daemon.restartApp(context) },
+        onPauseConnection = viewModel::disconnectDaemon,
+        onResumeConnection = viewModel::connectDaemon,
+        onRequestShizukuPermission = viewModel::requestShizukuPermission,
+        onOpenShizukuApp = { viewModel.openShizukuApp(context) },
+        onRestartApp = { viewModel.restartApp(context) },
         onSetUpConnection = onSetUpConnection,
         // Only for the built-in connection, the one that relies on the pairing.
         showAdbTimeout = connectionState == DaemonBridge.State.CONNECTED &&
@@ -209,36 +178,28 @@ fun AboutScreen(controller: LightController, onSetUpConnection: () -> Unit) {
         logLines = logLines,
         isSharingLog = isSharingLog,
         onShareLog = {
-            isSharingLog = true
-            scope.launch {
-                try {
-                    context.startActivity(DebugReport.shareIntent(context, controller))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    DebugLog.e(TAG, "Couldn't share the debug log", t)
+            viewModel.shareDebugLog(
+                onIntent = { context.startActivity(it) },
+                onFailure = {
                     Toast.makeText(context, R.string.about_debug_log_share_failed, Toast.LENGTH_SHORT).show()
-                } finally {
-                    isSharingLog = false
                 }
-            }
+            )
         },
-        onClearLog = { controller.debugLog.clear() },
+        onClearLog = viewModel::clearLog,
         onResetLights = {
-            controller.daemon.requestReset()
+            viewModel.requestReset()
             Toast.makeText(context, R.string.about_debug_log_reset_started, Toast.LENGTH_SHORT).show()
         },
         onRate = { ReviewPrompt.openListing(context) },
         backupUnlocked = licenseStatus.purchased,
         unlockPrice = licenseStatus.priceText,
-        onUnlock = { activity?.let { controller.licensing.purchase(it) } },
+        onUnlock = { activity?.let(viewModel::purchase) },
         onBackUp = { backupLauncher.launch("hilight-plus-settings-${LocalDate.now()}.json") },
         // Not only JSON: some file pickers don't tag a .json file as JSON.
         onRestore = { restoreLauncher.launch(arrayOf(BACKUP_MIME_TYPE, "application/octet-stream", "text/plain")) }
     )
 }
 
-private const val TAG = "AboutScreen"
 private const val BACKUP_MIME_TYPE = "application/json"
 
 @Composable

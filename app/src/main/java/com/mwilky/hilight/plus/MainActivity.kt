@@ -14,15 +14,15 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mwilky.hilight.plus.ui.HiLightPlusTheme
 import com.mwilky.hilight.plus.ui.MainAppNavigation
+import com.mwilky.hilight.plus.ui.MainViewModel
 import com.mwilky.hilight.plus.ui.OnboardingScreen
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -34,16 +34,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) openConnect = intent.getBooleanExtra(EXTRA_OPEN_CONNECT, false)
 
-        val controller = LightController.get(this)
         refreshDiagnostics()
-        val store = AppStore.get(this)
 
         setContent {
             HiLightPlusTheme {
-                val isOnboardingCompleted by store.isOnboardingCompleted.collectAsStateWithLifecycle(
+                val mainViewModel: MainViewModel = viewModel()
+                val isOnboardingCompleted by mainViewModel.isOnboardingCompleted.collectAsStateWithLifecycle(
                     initialValue = null
                 )
-                val scope = rememberCoroutineScope()
 
                 when (isOnboardingCompleted) {
                     null -> {
@@ -56,23 +54,14 @@ class MainActivity : ComponentActivity() {
                     }
 
                     false -> {
-                        OnboardingScreen(
-                            controller = controller,
-                            onComplete = {
-                                scope.launch {
-                                    // Set up with this version, so the switch-over prompt isn't for them.
-                                    store.setConnectPromptShown()
-                                    store.setOnboardingCompleted(true)
-                                }
-                            }
-                        )
+                        OnboardingScreen(onComplete = mainViewModel::completeOnboarding)
                     }
 
                     true -> {
                         MainAppNavigation(
-                            controller = controller,
                             openConnect = openConnect,
-                            onConnectOpened = { openConnect = false }
+                            onConnectOpened = { openConnect = false },
+                            viewModel = mainViewModel
                         )
                     }
                 }
