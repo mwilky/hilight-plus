@@ -60,8 +60,16 @@ class DaemonStartReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 DebugLog.i("DaemonStartReceiver", "${intent.action} -> connecting")
+                val pending = goAsync()
                 LightController.get(context).refreshStatus()
+                // Hold the broadcast past the built-in running-daemon grace window so Android
+                // doesn't freeze the process before ConnectionService starts.
+                Handler(Looper.getMainLooper()).postDelayed({ pending.finish() }, BROADCAST_HOLD_MS)
             }
         }
+    }
+
+    private companion object {
+        const val BROADCAST_HOLD_MS = 4_000L
     }
 }
