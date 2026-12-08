@@ -153,13 +153,18 @@ internal fun nextQuietEndMinutes(week: List<QuietWindow>, nowWeekMinutes: Int): 
     if (week.size != 7) return null
     val now = nowWeekMinutes.mod(WEEK_MINUTES)
     val today = now / DAY_MINUTES
+    var earliestEndsAt: Int? = null
+    var earliestEndMinute: Int? = null
     // From yesterday, whose window may still be running.
     for (offset in -1..7) {
         val window = week[(today + offset).mod(7)].takeUnless { it.isEmpty } ?: continue
         val endsAt = (today + offset) * DAY_MINUTES + window.end + if (window.start > window.end) DAY_MINUTES else 0
-        if (endsAt > now) return window.end
+        if (endsAt > now && (earliestEndsAt == null || endsAt < earliestEndsAt)) {
+            earliestEndsAt = endsAt
+            earliestEndMinute = window.end
+        }
     }
-    return null
+    return earliestEndMinute
 }
 
 internal fun isSystemDndActive(interruptionFilter: Int): Boolean =

@@ -138,6 +138,19 @@ class WeeklyQuietHoursTest {
         assertFalse(quietHoursBlocked(QuietHoursMode.INHERIT, true, week, null, null, at(DayOfWeek.SATURDAY, 23)))
         assertTrue(quietHoursBlocked(QuietHoursMode.SKIP, false, List(7) { main }, null, null, at(DayOfWeek.SATURDAY, 23)))
     }
+
+    @Test
+    fun nextQuietEndPicksEarliestEndingWindowWhenOvernightOverlapsNextDay() {
+        // Monday has an overnight window ending Tuesday 07:00; Tuesday has an earlier daytime window 02:00..05:00.
+        val week = List(7) { index ->
+            when (index) {
+                0 -> QuietWindow(22 * 60, 7 * 60)
+                1 -> QuietWindow(2 * 60, 5 * 60)
+                else -> QuietWindow(0, 0, enabled = false)
+            }
+        }
+        assertEquals(5 * 60, nextQuietEndMinutes(week, at(DayOfWeek.MONDAY, 23)))
+    }
 }
 
 class SystemDndActiveTest {
