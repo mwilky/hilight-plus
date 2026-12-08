@@ -216,5 +216,7 @@ class NotificationSlotTrackerTest {
 
         assertFalse(repost.changed)
         assertEquals(listOf("app_whatsapp", "app_gmail"), tracker.slotsInOrder().map { it.id })
+        assertEquals("app_gmail", tracker.latestSlot()?.id)
+        assertTrue(tracker.remove("gm_1").wasLatest)
     }
 }
