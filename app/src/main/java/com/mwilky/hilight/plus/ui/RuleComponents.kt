@@ -23,7 +23,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,9 +45,11 @@ import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +62,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
@@ -69,6 +74,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonColors
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,13 +102,18 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -691,7 +704,7 @@ internal fun SpeedSlider(
     titleStyle: TextStyle = LocalTextStyle.current
 ) {
     val alpha by animateFloatAsState(
-        targetValue = if (enabled) 1f else DISABLED_SLIDER_ALPHA,
+        targetValue = if (enabled) 1f else DISABLED_ALPHA,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "speedAlpha"
     )
@@ -731,7 +744,7 @@ internal fun rememberHeldSliderState(
 
 // Quarter steps: 0.5x, 0.75x, 1x ... 2x.
 private const val SPEED_STOPS_PER_UNIT = 4f
-private const val DISABLED_SLIDER_ALPHA = 0.38f
+internal const val DISABLED_ALPHA = 0.38f
 
 // "1x", "1.25x", "0.5x": no trailing zeros, in the user's own decimal separator.
 private val SPEED_FORMAT = DecimalFormat("0.##")
@@ -748,6 +761,254 @@ internal fun SliderHeader(title: String, value: String, titleStyle: TextStyle) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
+    }
+}
+
+/**
+ * A segmented row with a switch, and optionally a control that expands inside the same row
+ * while the setting is on (the threshold slider, the pattern cards, the fixed colour swatches).
+ *
+ * The text and switch are laid out directly rather than through the list item's headline and
+ * trailing slots: a description long enough to wrap makes Material treat the row as a
+ * three-line list item, which top-aligns the trailing slot instead of centring it.
+ */
+@Composable
+internal fun SwitchRow(
+    index: Int,
+    count: Int,
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    expandedVisible: Boolean = checked,
+    expandedContent: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    SegmentedListItem(
+        onClick = { onCheckedChange(!checked) },
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(title)
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = checked, onCheckedChange = onCheckedChange)
+            }
+            ExpandingContent(visible = expandedVisible, content = expandedContent)
+        }
+    }
+}
+
+/**
+ * A segmented row whose choice is a connected button group, for settings with more than two
+ * states, optionally with content that expands beneath the buttons for a given choice (the
+ * quiet-hours window when "stay dark" is chosen).
+ */
+@Composable
+internal fun <T> OptionsRow(
+    index: Int,
+    count: Int,
+    title: String,
+    description: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    enabled: Boolean = true,
+    expandedVisible: Boolean = false,
+    expandedContent: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(
+            modifier = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(title)
+            AnimatedText(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ConnectedChoice(
+                options = options,
+                selected = selected,
+                onSelect = onSelect,
+                enabled = enabled,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            ExpandingContent(visible = expandedVisible, content = expandedContent)
+        }
+    }
+}
+
+/** Connected toggle-button strip shared by segmented option rows, preview cards, and the rule editor. */
+@Composable
+internal fun <T> ConnectedChoice(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ToggleButtonColors = ToggleButtonDefaults.colors(
+        // The surrounding container is surfaceContainer, which the default unchecked
+        // button colour matches, leaving unselected options invisible.
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    ),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        options.forEachIndexed { optionIndex, (option, label) ->
+            ToggleButton(
+                checked = selected == option,
+                onCheckedChange = { onSelect(option) },
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton },
+                colors = colors,
+                shapes = when (optionIndex) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = contentPadding
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** Fade-and-expand reveal used inside rows and editors, with the same motion the section bodies use. */
+@Composable
+internal fun ExpandingContent(
+    visible: Boolean,
+    content: (@Composable ColumnScope.() -> Unit)?
+) {
+    if (content == null) return
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(effects) + expandVertically(spatial),
+        exit = fadeOut(effects) + shrinkVertically(spatial)
+    ) {
+        // Blocks inside a row get the same room between them as the split ring's settings.
+        Column(
+            modifier = Modifier.padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content
+        )
+    }
+}
+
+@StringRes
+internal fun FaceDownMode.optionTitleRes(): Int = when (this) {
+    FaceDownMode.INHERIT -> R.string.dialog_orientation_default
+    FaceDownMode.ALWAYS -> R.string.dialog_orientation_always
+    FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_face_down
+}
+
+@StringRes
+internal fun FaceDownMode.optionDescRes(): Int = when (this) {
+    FaceDownMode.INHERIT -> R.string.dialog_orientation_desc_default
+    FaceDownMode.ALWAYS -> R.string.dialog_orientation_desc_always
+    FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_desc_face_down
+}
+
+@StringRes
+internal fun DndMode.optionTitleRes(): Int = when (this) {
+    DndMode.INHERIT -> R.string.dialog_mode_default
+    DndMode.ALWAYS -> R.string.dialog_mode_always
+    DndMode.SKIP -> R.string.dialog_mode_skip
+}
+
+@StringRes
+internal fun DndMode.optionDescRes(): Int = when (this) {
+    DndMode.INHERIT -> R.string.dialog_dnd_desc_default
+    DndMode.ALWAYS -> R.string.dialog_dnd_desc_always
+    DndMode.SKIP -> R.string.dialog_dnd_desc_skip
+}
+
+@StringRes
+internal fun QuietHoursMode.optionTitleRes(): Int = when (this) {
+    QuietHoursMode.INHERIT -> R.string.dialog_mode_default
+    QuietHoursMode.ALWAYS -> R.string.dialog_mode_always
+    QuietHoursMode.SKIP -> R.string.dialog_mode_skip
+}
+
+@StringRes
+internal fun QuietHoursMode.optionDescRes(): Int = when (this) {
+    QuietHoursMode.INHERIT -> R.string.dialog_quiet_hours_desc_default
+    QuietHoursMode.ALWAYS -> R.string.dialog_quiet_hours_desc_always
+    QuietHoursMode.SKIP -> R.string.dialog_quiet_hours_desc_skip
+}
+
+/** Start and end time buttons for a per-rule or per-feature quiet-hours override. */
+@Composable
+internal fun QuietWindowButtons(
+    startMinutes: Int,
+    endMinutes: Int,
+    onEditStart: () -> Unit,
+    onEditEnd: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedButton(
+            onClick = onEditStart,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(
+                "${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, startMinutes)}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        OutlinedButton(
+            onClick = onEditEnd,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(
+                "${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, endMinutes)}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

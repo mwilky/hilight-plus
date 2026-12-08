@@ -636,8 +636,6 @@ private val SPLIT_EXAMPLE_COLORS = longArrayOf(0xFF00E5FF, 0xFF34A853, 0xFFFF6D0
 // Long enough for Rotate, the slowest animation, to go all the way round once.
 private const val SPLIT_TEST_DURATION_MS = 8000L
 
-private const val DISABLED_ALPHA = 0.38f
-
 @Composable
 private fun formatDurationLabel(seconds: Int): String {
     return if (seconds == NOTIFICATION_DURATION_UNTIL_DISMISSED) {

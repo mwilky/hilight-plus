@@ -52,11 +52,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -66,7 +64,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -74,7 +71,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
@@ -670,58 +667,24 @@ private fun RuleEditorContent(
             if (showWhenSection) EditorSection(title = stringResource(R.string.dialog_section_when)) {
                 ChoiceGroup(
                     title = stringResource(R.string.dialog_orientation_title),
-                    description = stringResource(
-                        when (selectedFaceDown) {
-                            FaceDownMode.INHERIT -> R.string.dialog_orientation_desc_default
-                            FaceDownMode.ALWAYS -> R.string.dialog_orientation_desc_always
-                            FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_desc_face_down
-                        }
-                    ),
-                    options = FaceDownMode.entries.map { mode ->
-                        mode to stringResource(
-                            when (mode) {
-                                FaceDownMode.INHERIT -> R.string.dialog_orientation_default
-                                FaceDownMode.ALWAYS -> R.string.dialog_orientation_always
-                                FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_face_down
-                            }
-                        )
-                    },
+                    description = stringResource(selectedFaceDown.optionDescRes()),
+                    options = FaceDownMode.entries.map { it to stringResource(it.optionTitleRes()) },
                     selected = selectedFaceDown,
                     onSelect = { selectedFaceDown = it }
                 )
                 if (showDndChoice) {
                     ChoiceGroup(
                         title = stringResource(R.string.dialog_dnd_title),
-                        description = when (selectedDnd) {
-                            DndMode.INHERIT -> stringResource(R.string.dialog_dnd_desc_default)
-                            DndMode.ALWAYS -> stringResource(R.string.dialog_dnd_desc_always)
-                            DndMode.SKIP -> stringResource(R.string.dialog_dnd_desc_skip)
-                        },
-                        options = DndMode.entries.map { mode ->
-                            mode to when (mode) {
-                                DndMode.INHERIT -> stringResource(R.string.dialog_mode_default)
-                                DndMode.ALWAYS -> stringResource(R.string.dialog_mode_always)
-                                DndMode.SKIP -> stringResource(R.string.dialog_mode_skip)
-                            }
-                        },
+                        description = stringResource(selectedDnd.optionDescRes()),
+                        options = DndMode.entries.map { it to stringResource(it.optionTitleRes()) },
                         selected = selectedDnd,
                         onSelect = { selectedDnd = it }
                     )
                 }
                 ChoiceGroup(
                     title = stringResource(R.string.dialog_quiet_hours_title),
-                    description = when (selectedQuietHours) {
-                        QuietHoursMode.INHERIT -> stringResource(R.string.dialog_quiet_hours_desc_default)
-                        QuietHoursMode.ALWAYS -> stringResource(R.string.dialog_quiet_hours_desc_always)
-                        QuietHoursMode.SKIP -> stringResource(R.string.dialog_quiet_hours_desc_skip)
-                    },
-                    options = QuietHoursMode.entries.map { mode ->
-                        mode to when (mode) {
-                            QuietHoursMode.INHERIT -> stringResource(R.string.dialog_mode_default)
-                            QuietHoursMode.ALWAYS -> stringResource(R.string.dialog_mode_always)
-                            QuietHoursMode.SKIP -> stringResource(R.string.dialog_mode_skip)
-                        }
-                    },
+                    description = stringResource(selectedQuietHours.optionDescRes()),
+                    options = QuietHoursMode.entries.map { it to stringResource(it.optionTitleRes()) },
                     selected = selectedQuietHours,
                     onSelect = { selectedQuietHours = it }
                 )
@@ -732,40 +695,13 @@ private fun RuleEditorContent(
                     exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
                         fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
                 ) {
-                    val context = LocalContext.current
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { editingQuietStart = true },
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(
-                                "${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, shownQuietStart)}",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { editingQuietEnd = true },
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(
-                                "${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, shownQuietEnd)}",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    QuietWindowButtons(
+                        startMinutes = shownQuietStart,
+                        endMinutes = shownQuietEnd,
+                        onEditStart = { editingQuietStart = true },
+                        onEditEnd = { editingQuietEnd = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
         }
@@ -1282,34 +1218,13 @@ private fun <T> ChoiceGroup(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             clip = true
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-        ) {
-            options.forEachIndexed { index, (mode, label) ->
-                ToggleButton(
-                    checked = selected == mode,
-                    onCheckedChange = { onSelect(mode) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { role = Role.RadioButton },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        ConnectedChoice(
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            colors = ToggleButtonDefaults.colors(),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+        )
     }
 }
 

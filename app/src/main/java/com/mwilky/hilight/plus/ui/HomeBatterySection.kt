@@ -2,17 +2,10 @@
 
 package com.mwilky.hilight.plus.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,46 +13,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mwilky.hilight.plus.BatteryFullTimeout
 import com.mwilky.hilight.plus.BatteryPattern
@@ -258,21 +233,11 @@ private fun LowBatteryGroup(
         // The threshold and its slider are one block, headed like every other slider, so the
         // pattern cards below start a block of their own.
         Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.battery_threshold_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.battery_threshold_value, battery.lowThresholdPercent),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            SliderHeader(
+                title = stringResource(R.string.battery_threshold_title),
+                value = stringResource(R.string.battery_threshold_value, battery.lowThresholdPercent),
+                titleStyle = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+            )
             Slider(
                 state = rememberHeldSliderState(battery.lowThresholdPercent.toFloat(), 5f..50f, steps = 8),
                 onValueChange = { value ->
@@ -325,7 +290,7 @@ private fun LookGroup(
     }
 }
 
-/** Phone position, Do Not Disturb, Quiet hours, then priority - the rule editor's order. */
+/** Phone position, Do Not Disturb, Quiet hours - the rule editor's order. */
 @Composable
 private fun WhenGroup(
     battery: BatterySettings,
@@ -336,29 +301,14 @@ private fun WhenGroup(
     onBatteryChange: (BatterySettings) -> Unit
 ) {
     val rowCount = 3
-    val context = LocalContext.current
 
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         OptionsRow(
             index = 0,
             count = rowCount,
             title = stringResource(R.string.dialog_orientation_title),
-            description = stringResource(
-                when (battery.faceDownMode) {
-                    FaceDownMode.INHERIT -> R.string.dialog_orientation_desc_default
-                    FaceDownMode.ALWAYS -> R.string.dialog_orientation_desc_always
-                    FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_desc_face_down
-                }
-            ),
-            options = FaceDownMode.entries.map { mode ->
-                mode to stringResource(
-                    when (mode) {
-                        FaceDownMode.INHERIT -> R.string.dialog_orientation_default
-                        FaceDownMode.ALWAYS -> R.string.dialog_orientation_always
-                        FaceDownMode.ONLY_FACE_DOWN -> R.string.dialog_orientation_face_down
-                    }
-                )
-            },
+            description = stringResource(battery.faceDownMode.optionDescRes()),
+            options = FaceDownMode.entries.map { it to stringResource(it.optionTitleRes()) },
             selected = battery.faceDownMode,
             onSelect = { onBatteryChange(battery.copy(faceDownMode = it)) }
         )
@@ -367,22 +317,8 @@ private fun WhenGroup(
             index = 1,
             count = rowCount,
             title = stringResource(R.string.dialog_dnd_title),
-            description = stringResource(
-                when (battery.dndMode) {
-                    DndMode.INHERIT -> R.string.dialog_dnd_desc_default
-                    DndMode.ALWAYS -> R.string.dialog_dnd_desc_always
-                    DndMode.SKIP -> R.string.dialog_dnd_desc_skip
-                }
-            ),
-            options = DndMode.entries.map { mode ->
-                mode to stringResource(
-                    when (mode) {
-                        DndMode.INHERIT -> R.string.dialog_mode_default
-                        DndMode.ALWAYS -> R.string.dialog_mode_always
-                        DndMode.SKIP -> R.string.dialog_mode_skip
-                    }
-                )
-            },
+            description = stringResource(battery.dndMode.optionDescRes()),
+            options = DndMode.entries.map { it to stringResource(it.optionTitleRes()) },
             selected = battery.dndMode,
             onSelect = { onBatteryChange(battery.copy(dndMode = it)) }
         )
@@ -391,214 +327,20 @@ private fun WhenGroup(
             index = 2,
             count = rowCount,
             title = stringResource(R.string.dialog_quiet_hours_title),
-            description = stringResource(
-                when (battery.quietHoursMode) {
-                    QuietHoursMode.INHERIT -> R.string.dialog_quiet_hours_desc_default
-                    QuietHoursMode.ALWAYS -> R.string.dialog_quiet_hours_desc_always
-                    QuietHoursMode.SKIP -> R.string.dialog_quiet_hours_desc_skip
-                }
-            ),
-            options = QuietHoursMode.entries.map { mode ->
-                mode to stringResource(
-                    when (mode) {
-                        QuietHoursMode.INHERIT -> R.string.dialog_mode_default
-                        QuietHoursMode.ALWAYS -> R.string.dialog_mode_always
-                        QuietHoursMode.SKIP -> R.string.dialog_mode_skip
-                    }
-                )
-            },
+            description = stringResource(battery.quietHoursMode.optionDescRes()),
+            options = QuietHoursMode.entries.map { it to stringResource(it.optionTitleRes()) },
             selected = battery.quietHoursMode,
             onSelect = { onBatteryChange(battery.copy(quietHoursMode = it)) },
             expandedVisible = battery.quietHoursMode == QuietHoursMode.SKIP
         ) {
             // Same start/end buttons the rule editor shows for a rule's own quiet window.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onEditQuietStart,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, quietStart)}")
-                }
-                OutlinedButton(
-                    onClick = onEditQuietEnd,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, quietEnd)}")
-                }
-            }
-        }
-    }
-}
-
-/**
- * A segmented row with a switch, and optionally a control that expands inside the same row
- * while the setting is on (the threshold slider, the pattern cards, the fixed colour swatches).
- *
- * The text and switch are laid out directly rather than through the list item's headline and
- * trailing slots: a description long enough to wrap makes Material treat the row as a
- * three-line list item, which top-aligns the trailing slot instead of centring it.
- */
-@Composable
-internal fun SwitchRow(
-    index: Int,
-    count: Int,
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    expandedVisible: Boolean = checked,
-    expandedContent: (@Composable ColumnScope.() -> Unit)? = null
-) {
-    SegmentedListItem(
-        onClick = { onCheckedChange(!checked) },
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(title)
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(checked = checked, onCheckedChange = onCheckedChange)
-            }
-            ExpandingContent(visible = expandedVisible, content = expandedContent)
-        }
-    }
-}
-
-/**
- * A segmented row whose choice is a connected button group, for settings with more than two
- * states, optionally with content that expands beneath the buttons for a given choice (the
- * quiet-hours window when "stay dark" is chosen).
- */
-@Composable
-internal fun <T> OptionsRow(
-    index: Int,
-    count: Int,
-    title: String,
-    description: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    enabled: Boolean = true,
-    expandedVisible: Boolean = false,
-    expandedContent: (@Composable ColumnScope.() -> Unit)? = null
-) {
-    SegmentedListItem(
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(
-            modifier = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(title)
-            AnimatedText(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            QuietWindowButtons(
+                startMinutes = quietStart,
+                endMinutes = quietEnd,
+                onEditStart = onEditQuietStart,
+                onEditEnd = onEditQuietEnd
             )
-            ConnectedChoice(
-                options = options,
-                selected = selected,
-                onSelect = onSelect,
-                enabled = enabled,
-                modifier = Modifier.padding(top = 10.dp)
-            )
-            ExpandingContent(visible = expandedVisible, content = expandedContent)
         }
-    }
-}
-
-/** The connected toggle-button strip shared by the choice rows and the preview card. */
-@Composable
-internal fun <T> ConnectedChoice(
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
-        options.forEachIndexed { optionIndex, (option, label) ->
-            ToggleButton(
-                checked = selected == option,
-                onCheckedChange = { onSelect(option) },
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-                // The surrounding container is surfaceContainer, which the default unchecked
-                // button colour matches, leaving unselected options invisible.
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                shapes = when (optionIndex) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-private const val DISABLED_ALPHA = 0.38f
-
-/** Fade-and-expand reveal used inside a row, with the same motion the section bodies use. */
-@Composable
-private fun ExpandingContent(
-    visible: Boolean,
-    content: (@Composable ColumnScope.() -> Unit)?
-) {
-    if (content == null) return
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(effects) + expandVertically(spatial),
-        exit = fadeOut(effects) + shrinkVertically(spatial)
-    ) {
-        // Blocks inside a row get the same room between them as the split ring's settings.
-        Column(
-            modifier = Modifier.padding(top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content
-        )
     }
 }
 
