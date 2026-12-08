@@ -2,6 +2,7 @@
 
 package com.mwilky.hilight.plus.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -457,12 +458,22 @@ private fun SplitRingExample(renderer: PatternRenderer, animation: SplitAnimatio
     // Restarts with each choice, as the ring does when its arcs change, so Spotlight starts on
     // the newest arc and Rotate with the newest at the top.
     LaunchedEffect(renderer, animation, look, speed) {
-        val startMs = System.currentTimeMillis()
+        if (animation == SplitAnimation.SOLID) {
+            frame = renderer.renderSplitFrame(
+                colors = SPLIT_EXAMPLE_COLORS,
+                look = look,
+                elapsedTimeMs = 0L,
+                animation = animation,
+                speed = speed
+            )
+            return@LaunchedEffect
+        }
+        val startMs = SystemClock.uptimeMillis()
         while (isActive) {
             frame = renderer.renderSplitFrame(
                 colors = SPLIT_EXAMPLE_COLORS,
                 look = look,
-                elapsedTimeMs = System.currentTimeMillis() - startMs,
+                elapsedTimeMs = SystemClock.uptimeMillis() - startMs,
                 animation = animation,
                 speed = speed
             )

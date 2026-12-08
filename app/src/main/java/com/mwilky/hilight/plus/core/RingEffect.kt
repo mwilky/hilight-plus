@@ -242,14 +242,17 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
         }
 
         private fun channelError(actual: Int, from: Int, to: Int, fraction: Double): Int {
-            var worst = 0
-            for (shift in intArrayOf(16, 8, 0)) {
-                val a = (from ushr shift) and 0xFF
-                val b = (to ushr shift) and 0xFF
-                val expected = a + (b - a) * fraction
-                worst = max(worst, abs(((actual ushr shift) and 0xFF) - expected).toInt())
-            }
-            return worst
+            val rErr = channelErr(actual, from, to, fraction, 16)
+            val gErr = channelErr(actual, from, to, fraction, 8)
+            val bErr = channelErr(actual, from, to, fraction, 0)
+            return max(rErr, max(gErr, bErr))
+        }
+
+        private fun channelErr(actual: Int, from: Int, to: Int, fraction: Double, shift: Int): Int {
+            val a = (from ushr shift) and 0xFF
+            val b = (to ushr shift) and 0xFF
+            val expected = a + (b - a) * fraction
+            return abs(((actual ushr shift) and 0xFF) - expected).toInt()
         }
 
         private fun toSequence(times: LongArray, colors: IntArray): LedSequence {
@@ -257,8 +260,13 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
             return LedSequence(delays, colors)
         }
 
-        private fun channelDistance(a: Int, b: Int): Int =
-            intArrayOf(16, 8, 0).maxOf { abs(((a ushr it) and 0xFF) - ((b ushr it) and 0xFF)) }
+        private fun channelDistance(a: Int, b: Int): Int = max(
+            abs(((a ushr 16) and 0xFF) - ((b ushr 16) and 0xFF)),
+            max(
+                abs(((a ushr 8) and 0xFF) - ((b ushr 8) and 0xFF)),
+                abs((a and 0xFF) - (b and 0xFF))
+            )
+        )
 
         private fun lerp(from: Int, to: Int, fraction: Double): Int {
             fun ch(shift: Int): Int {

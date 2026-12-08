@@ -115,11 +115,11 @@ internal object DebugReport {
     ) {
         // A rule's own window is only used when it skips the Conditions page's quiet hours.
         val window = if (quiet == QuietHoursMode.SKIP && quietStart != null && quietEnd != null) " ${time(quietStart)}-${time(quietEnd)}" else ""
-        append("  $label: ${if (enabled) "on" else "off"}, $pattern ").append("#%08X".format(color and 0xFFFFFFFFL))
+        append("  $label: ${if (enabled) "on" else "off"}, $pattern ").append("#%08X".format(Locale.US, color and 0xFFFFFFFFL))
         append(", faceDown=$faceDown, dnd=$dnd, quiet=$quiet$window")
         if (extra != null) append(", $extra")
         appendLine()
     }
 
-    private fun time(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+    private fun time(minutes: Int): String = "%02d:%02d".format(Locale.US, minutes / 60, minutes % 60)
 }

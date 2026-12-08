@@ -702,7 +702,7 @@ fun AnimatedRingBadge(
     speed: Float = DEFAULT_SPEED
 ) {
     var miniFrames by remember { mutableStateOf(IntArray(8)) }
-    val shouldAnimate = animate && pattern != PatternMode.OFF && pattern != PatternMode.SOLID
+    val shouldAnimate = animate && pattern.moves
 
     LaunchedEffect(pattern, color, shouldAnimate, speed) {
         val loopMs = pattern.speedMs(speed)

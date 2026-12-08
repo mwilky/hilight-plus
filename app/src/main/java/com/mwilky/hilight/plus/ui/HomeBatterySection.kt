@@ -2,6 +2,7 @@
 
 package com.mwilky.hilight.plus.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -319,30 +320,30 @@ private fun BatteryPreviewCard(battery: BatterySettings, renderer: PatternRender
 
     LaunchedEffect(battery, previewLevel, previewState) {
         val level = previewLevel.roundToInt()
-        val startMs = System.currentTimeMillis()
+        val pluggedIn = previewState == PreviewState.CHARGING
+        val low = !pluggedIn && battery.lowWarningEnabled && level <= battery.lowThresholdPercent
+        // Unplugged, the ring only lights for an active low warning; without one the renderer
+        // would fall through to the charging gauge, which the ring never shows in that state.
+        if ((pluggedIn && !battery.showCharging) || (!pluggedIn && !low)) {
+            frames = IntArray(8)
+            return@LaunchedEffect
+        }
+        val startMs = SystemClock.uptimeMillis()
         while (isActive) {
-            val pluggedIn = previewState == PreviewState.CHARGING
-            val low = !pluggedIn && battery.lowWarningEnabled && level <= battery.lowThresholdPercent
-            // Unplugged, the ring only lights for an active low warning; without one the renderer
-            // would fall through to the charging gauge, which the ring never shows in that state.
-            frames = if ((pluggedIn && !battery.showCharging) || (!pluggedIn && !low)) {
-                IntArray(8)
-            } else {
-                renderer.renderBatteryFrame(
-                    pattern = battery.chargingPattern,
-                    lowPattern = battery.lowPattern,
-                    levelPercent = level,
-                    // Slide to 100% while charging and the full look shows, as on the ring.
-                    charging = pluggedIn && level < 100,
-                    full = pluggedIn && level >= 100,
-                    low = low,
-                    autoColor = battery.autoColor,
-                    fixedColor = battery.color,
-                    brightness = 1.0f,
-                    elapsedTimeMs = System.currentTimeMillis() - startMs,
-                    ledCount = 8
-                )
-            }
+            frames = renderer.renderBatteryFrame(
+                pattern = battery.chargingPattern,
+                lowPattern = battery.lowPattern,
+                levelPercent = level,
+                // Slide to 100% while charging and the full look shows, as on the ring.
+                charging = pluggedIn && level < 100,
+                full = pluggedIn && level >= 100,
+                low = low,
+                autoColor = battery.autoColor,
+                fixedColor = battery.color,
+                brightness = 1.0f,
+                elapsedTimeMs = SystemClock.uptimeMillis() - startMs,
+                ledCount = 8
+            )
             delay(33)
         }
     }
@@ -468,9 +469,9 @@ private fun PatternPreviewCard(
     var frames by remember { mutableStateOf(IntArray(8)) }
 
     LaunchedEffect(renderKey) {
-        val startMs = System.currentTimeMillis()
+        val startMs = SystemClock.uptimeMillis()
         while (isActive) {
-            frames = render(System.currentTimeMillis() - startMs)
+            frames = render(SystemClock.uptimeMillis() - startMs)
             delay(33)
         }
     }
