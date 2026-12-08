@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
@@ -53,8 +52,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -411,30 +414,12 @@ private fun QuietWindowGroup(label: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun QuietWindowButtons(window: QuietWindow, onEditStart: () -> Unit, onEditEnd: () -> Unit) {
-    val context = LocalContext.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        OutlinedButton(
-            onClick = onEditStart,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.weight(1f)
-        ) {
-            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, window.startMinutes)}")
-        }
-        OutlinedButton(
-            onClick = onEditEnd,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.weight(1f)
-        ) {
-            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, window.endMinutes)}")
-        }
-    }
+    QuietWindowButtons(
+        startMinutes = window.startMinutes,
+        endMinutes = window.endMinutes,
+        onEditStart = onEditStart,
+        onEditEnd = onEditEnd
+    )
 }
 
 /** A day in the "Each day" list: tapping it picks the start, then the end. */
@@ -484,12 +469,16 @@ private fun ConditionRow(
 ) {
     SegmentedListItem(
         onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         verticalAlignment = Alignment.CenterVertically,
         leadingContent = { ConditionIcon(icon, active = checked) },
         supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) }
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) }
     ) {
         Text(title)
     }

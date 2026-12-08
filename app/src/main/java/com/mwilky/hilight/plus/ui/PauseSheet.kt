@@ -196,6 +196,8 @@ fun PauseSheetContent(
 }
 
 /** One choice in "What to pause", shaped and coloured like the rule editor's pattern cards. */
+private val PLURAL_PAUSE_FEATURES = setOf(PauseFeature.CALLS, PauseFeature.NOTIFICATIONS)
+
 @Composable
 private fun PauseFeatureCard(
     label: String,
@@ -265,8 +267,12 @@ fun PauseCard(
     val stillLit = enabledFeatures.filterNot { it in pause.features }
     val subtitle = listOfNotNull(
         stringResource(R.string.pause_card_desc_queue).takeIf { PauseFeature.NOTIFICATIONS in pause.features },
-        stillLit.takeIf { it.isNotEmpty() }?.let {
-            stringResource(R.string.pause_card_desc_still_lit, pauseFeaturesLabel(context, it.toSet()))
+        stillLit.takeIf { it.isNotEmpty() }?.let { lit ->
+            val singular = lit.size == 1 && lit.single() !in PLURAL_PAUSE_FEATURES
+            stringResource(
+                if (singular) R.string.pause_card_desc_still_lit_singular else R.string.pause_card_desc_still_lit,
+                pauseFeaturesLabel(context, lit.toSet())
+            )
         }
     ).joinToString(" ").ifEmpty { stringResource(R.string.pause_card_desc_default) }
 

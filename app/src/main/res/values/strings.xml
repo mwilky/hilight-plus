@@ -384,6 +384,7 @@
     <string name="pause_card_status_until_resumed">Until resumed</string>
     <string name="pause_card_desc_queue">New notifications light once the pause ends.</string>
     <string name="pause_card_desc_still_lit">%1$s still light.</string>
+    <string name="pause_card_desc_still_lit_singular">%1$s still lights.</string>
     <string name="pause_card_desc_default">These light again when the pause ends.</string>
     <string name="pause_card_resume">Resume</string>
     <string name="pause_card_extend">Change</string>
@@ -490,6 +491,7 @@
     <string name="conditions_quiet_hours_desc">Stay dark between the times below. The end time can be the next morning.</string>
     <string name="conditions_quiet_hours_start">Starts</string>
     <string name="conditions_quiet_hours_end">Ends</string>
+    <string name="conditions_quiet_hours_button">%1$s %2$s</string>
     <string name="conditions_quiet_hours_every_day">Every day</string>
     <string name="conditions_quiet_hours_weekends_differ">Weekends differ</string>
     <string name="conditions_quiet_hours_custom">Custom</string>

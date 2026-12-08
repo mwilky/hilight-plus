@@ -113,6 +113,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -893,6 +895,10 @@ internal fun SwitchRow(
 ) {
     SegmentedListItem(
         onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
@@ -913,7 +919,7 @@ internal fun SwitchRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = checked, onCheckedChange = onCheckedChange)
+                Switch(checked = checked, onCheckedChange = null)
             }
             ExpandingContent(visible = expandedVisible, content = expandedContent)
         }
@@ -1099,7 +1105,11 @@ internal fun QuietWindowButtons(
             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(
-                "${stringResource(R.string.conditions_quiet_hours_start)} ${formatClockMinutes(context, startMinutes)}",
+                stringResource(
+                    R.string.conditions_quiet_hours_button,
+                    stringResource(R.string.conditions_quiet_hours_start),
+                    formatClockMinutes(context, startMinutes)
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1112,7 +1122,11 @@ internal fun QuietWindowButtons(
             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(
-                "${stringResource(R.string.conditions_quiet_hours_end)} ${formatClockMinutes(context, endMinutes)}",
+                stringResource(
+                    R.string.conditions_quiet_hours_button,
+                    stringResource(R.string.conditions_quiet_hours_end),
+                    formatClockMinutes(context, endMinutes)
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

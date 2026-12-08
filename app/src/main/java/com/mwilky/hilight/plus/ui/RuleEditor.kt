@@ -105,6 +105,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -596,7 +598,10 @@ private fun RuleEditorContent(
                                     enabled = isColorEnabled,
                                     modifier = Modifier
                                         .padding(horizontal = 16.dp)
-                                        .semantics { role = Role.Switch },
+                                        .semantics {
+                                            role = Role.Switch
+                                            toggleableState = ToggleableState(isAutoColor)
+                                        },
                                     shapes = ListItemDefaults.shapes(),
                                     colors = ListItemDefaults.colors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -900,7 +905,10 @@ private fun ChannelSheet(
                         val lights = channel.id !in excluded
                         SegmentedListItem(
                             onClick = { onExcludedChange(if (lights) excluded + channel.id else excluded - channel.id) },
-                            modifier = Modifier.semantics { role = Role.Switch },
+                            modifier = Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(lights)
+                            },
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = channels.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                             trailingContent = { Switch(checked = lights, onCheckedChange = null) }
