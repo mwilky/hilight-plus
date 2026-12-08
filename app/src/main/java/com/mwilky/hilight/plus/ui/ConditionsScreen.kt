@@ -569,7 +569,11 @@ private fun PriorityList(order: List<LightChannel>, onReorder: (List<LightChanne
         slide[channel] = start
         slideJobs[channel]?.cancel()
         slideJobs[channel] = scope.launch {
-            animate(start, 0f, animationSpec = spatial) { value, _ -> slide[channel] = value }
+            try {
+                animate(start, 0f, animationSpec = spatial) { value, _ -> slide[channel] = value }
+            } finally {
+                if (dragging != channel && lifted == channel) lifted = null
+            }
         }
     }
     fun swap(index: Int, to: Int) {
@@ -598,6 +602,10 @@ private fun PriorityList(order: List<LightChannel>, onReorder: (List<LightChanne
             dragOffset += slotPx
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
+        val currentIndex = items.indexOf(channel)
+        val minOffset = if (currentIndex <= 0) 0f else -slotPx
+        val maxOffset = if (currentIndex >= items.lastIndex) 0f else slotPx
+        dragOffset = dragOffset.coerceIn(minOffset, maxOffset)
     }
     fun endDrag() {
         val channel = dragging ?: return
@@ -652,19 +660,25 @@ private fun PriorityList(order: List<LightChannel>, onReorder: (List<LightChanne
                     verticalAlignment = Alignment.CenterVertically,
                     leadingContent = { ConditionIcon(channel.icon, active = true) },
                     trailingContent = {
-                        Icon(
-                            Icons.Rounded.DragHandle,
-                            contentDescription = stringResource(R.string.conditions_priority_drag),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.pointerInput(channel, order) {
-                                detectDragGestures(
-                                    onDragStart = { startDrag(channel) },
-                                    onDragEnd = ::endDrag,
-                                    onDragCancel = ::endDrag,
-                                    onDrag = { change, amount -> change.consume(); dragBy(channel, amount.y) }
-                                )
-                            }
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .pointerInput(channel, order) {
+                                    detectDragGestures(
+                                        onDragStart = { startDrag(channel) },
+                                        onDragEnd = ::endDrag,
+                                        onDragCancel = ::endDrag,
+                                        onDrag = { change, amount -> change.consume(); dragBy(channel, amount.y) }
+                                    )
+                                }
+                        ) {
+                            Icon(
+                                Icons.Rounded.DragHandle,
+                                contentDescription = stringResource(R.string.conditions_priority_drag),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 ) {
                     Text(stringResource(channel.titleRes))
