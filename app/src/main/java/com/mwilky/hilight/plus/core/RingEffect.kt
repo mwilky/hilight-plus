@@ -39,6 +39,8 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
         private const val ROTATION_PROBES = 16
         private const val ROTATION_MATCH = 3
 
+        private const val OPAQUE_BLACK = 0xFF000000.toInt()
+
         /**
          * Samples [frameAt] across one loop of [loopMs] and reduces it to the fewest keyframes that
          * reproduce it. Times are kept on multiples of [periodMs], the hardware's frame length, as
@@ -53,17 +55,32 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
          * wave, the rainbow), is built from one LED and copied to the rest, each shifted by its
          * place on the ring. Its loop is stretched to the nearest length that makes every shift a
          * whole number of hardware frames, so it moves evenly and every LED looks the same.
+         *
+         * With [endDark], every LED's loop ends on one extra black keyframe, a hardware frame
+         * after the loop. When a set number of loops runs out the hardware holds the last
+         * keyframe, so a timed effect then goes dark by itself, even while the phone sleeps.
          */
         fun sample(
             loopMs: Long,
             periodMs: Long,
             ledCount: Int,
+            endDark: Boolean = false,
             frameAt: (Long) -> IntArray
         ): RingEffect {
             val period = max(1L, periodMs)
+            val budget = if (endDark) MAX_KEYFRAMES - 1 else MAX_KEYFRAMES
+            val effect = loop(loopMs, period, ledCount, budget, frameAt)
+            if (!endDark) return effect
+            val leds = effect.leds.map { seq ->
+                LedSequence(seq.delaysMs + period, seq.colors + OPAQUE_BLACK)
+            }
+            return RingEffect(leds, effect.linear)
+        }
+
+        private fun loop(loopMs: Long, period: Long, ledCount: Int, budget: Int, frameAt: (Long) -> IntArray): RingEffect {
             val step = alignUp(SAMPLE_MS, period)
             val direction = rotationDirection(loopMs, ledCount, frameAt)
-            if (direction != 0) return rotating(loopMs, step, ledCount, direction, frameAt)
+            if (direction != 0) return rotating(loopMs, step, ledCount, direction, budget, frameAt)
             val end = alignUp(max(loopMs, step), period)
             val times = ArrayList<Long>()
             var t = 0L
@@ -73,17 +90,17 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
             }
             times += end
             val frames = times.map { time -> frameAt(minOf(time, loopMs)) }
-            return build(times.toLongArray(), frames, ledCount)
+            return build(times.toLongArray(), frames, ledCount, budget)
         }
 
-        private fun build(times: LongArray, frames: List<IntArray>, ledCount: Int): RingEffect {
+        private fun build(times: LongArray, frames: List<IntArray>, ledCount: Int, budget: Int): RingEffect {
             val colors = List(ledCount) { led -> IntArray(times.size) { i -> opaque(frames[i][led % frames[i].size]) } }
             val steps = colors.map { reduceSteps(it) }
             // Steps reproduce the samples exactly, so when they fit they win; a smooth look has a
             // change at nearly every sample and never fits.
-            val useSteps = steps.all { it.size <= MAX_KEYFRAMES }
+            val useSteps = steps.all { it.size <= budget }
             val leds = List(ledCount) { led ->
-                val keep = if (useSteps) steps[led] else reduceLinear(times, colors[led])
+                val keep = if (useSteps) steps[led] else reduceLinear(times, colors[led], budget)
                 toSequence(LongArray(keep.size) { times[keep[it]] }, IntArray(keep.size) { colors[led][keep[it]] })
             }
             return RingEffect(leds, linear = !useSteps)
@@ -112,7 +129,7 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
         }
 
         /** See [sample]: one LED's keyframes, copied round the ring with whole-frame shifts. */
-        private fun rotating(loopMs: Long, step: Long, ledCount: Int, direction: Int, frameAt: (Long) -> IntArray): RingEffect {
+        private fun rotating(loopMs: Long, step: Long, ledCount: Int, direction: Int, budget: Int, frameAt: (Long) -> IntArray): RingEffect {
             val unit = step * ledCount
             val end = max(unit, (loopMs + unit / 2) / unit * unit)
             val n = (end / step).toInt()
@@ -120,7 +137,7 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
             val base = IntArray(n) { j -> opaque(frameAt(j * step * loopMs / end)[0]) }
 
             val changes = (0 until n).filter { base[it] != base[Math.floorMod(it - 1, n)] }
-            val stepped = changes.isNotEmpty() && changes.size + 2 <= MAX_KEYFRAMES
+            val stepped = changes.isNotEmpty() && changes.size + 2 <= budget
             val vertices: List<Int> = if (stepped || changes.isEmpty()) {
                 changes.ifEmpty { listOf(0) }
             } else {
@@ -130,7 +147,7 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
                 val colors = IntArray(n + 1) { base[(start + it) % n] }
                 // Each LED's loop starts partway along this one, which costs it one more keyframe
                 // than the reduction kept (the start is repeated at the end); leave room for it.
-                reduceLinear(times, colors, MAX_KEYFRAMES - 1).dropLast(1).map { (it + start) % n }
+                reduceLinear(times, colors, budget - 1).dropLast(1).map { (it + start) % n }
             }
 
             val leds = List(ledCount) { led ->

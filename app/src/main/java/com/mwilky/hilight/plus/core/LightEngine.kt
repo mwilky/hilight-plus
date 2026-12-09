@@ -1053,14 +1053,17 @@ class LightEngine {
      * Shows [key]'s look as a hardware effect, building it with [build] only when the look
      * changed since it was last sent. Looks that don't move go out as effects too: a frame sent
      * while the hardware plays an effect may not replace it. [iterations] above 0 lets the
-     * hardware stop by itself after that many loops.
+     * hardware stop by itself after that many loops; [remainingMs] instead sets as many loops as
+     * cover that time. The hardware then holds the effect's last keyframe, so a stopping effect
+     * must end on black (see [RingEffect.sample]'s endDark) or the ring stays lit.
      */
-    private fun showEffect(key: List<Any?>, iterations: Int = 0, build: () -> RingEffect) {
+    private fun showEffect(key: List<Any?>, iterations: Int = 0, remainingMs: Long? = null, build: () -> RingEffect) {
         framesDriving = false
         ensureSession()
         if (key == shownEffectKey && lights.isSessionOpen) return
         val effect = build()
-        val shown = lights.playEffect(effect, iterations)
+        val loops = remainingMs?.let { loopsFor(it, effect.durationMs) } ?: iterations
+        val shown = lights.playEffect(effect, loops)
         if (!shown) {
             // Refused, not a lost session: frames from here on, until the daemon restarts.
             if (lights.isSessionOpen) {
@@ -1073,13 +1076,13 @@ class LightEngine {
         }
         shownEffectKey = key
         val kind = if (effect.isStatic) "static effect" else "effect"
-        shownEffectInfo = "$kind ${effect.durationMs}ms x${if (iterations > 0) iterations else "∞"}, ${effect.leds.maxOf { it.colors.size }} keyframes"
+        shownEffectInfo = "$kind ${effect.durationMs}ms x${if (loops > 0) loops else "∞"}, ${effect.leds.maxOf { it.colors.size }} keyframes"
         DebugLog.i(TAG, "Ring effect: $shownEffectInfo")
     }
 
     /** One loop of a rule pattern, lasting [loopMs], as a hardware effect. */
-    private fun patternEffect(look: AlertLook, loopMs: Long): RingEffect =
-        RingEffect.sample(loopMs, lights.effectPeriodMs, lights.ledCount) { t ->
+    private fun patternEffect(look: AlertLook, loopMs: Long, endDark: Boolean): RingEffect =
+        RingEffect.sample(loopMs, lights.effectPeriodMs, lights.ledCount, endDark) { t ->
             renderer.renderFrame(look.pattern, look.color, look.brightness, look.speedMs, t, lights.ledCount)
         }
 
@@ -1400,9 +1403,9 @@ class LightEngine {
             is RenderTarget.Split -> {
                 if (useEffects) {
                     val loopMs = PatternRenderer.splitLoopMs(target.animation, target.colors.size, count, target.speed)
-                    val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                    showEffect(target.effectKey, iterations) {
-                        RingEffect.sample(loopMs, period, count) { t ->
+                    val remaining = target.effectRemainingMs
+                    showEffect(target.effectKey, remainingMs = remaining) {
+                        RingEffect.sample(loopMs, period, count, endDark = remaining != null) { t ->
                             renderer.renderSplitFrame(target.colors, target.look, t, count, target.animation, target.speed)
                         }
                     }
@@ -1424,8 +1427,10 @@ class LightEngine {
                     renderOff()
                 } else if (useEffects) {
                     val loopMs = target.look.speedMs.coerceAtLeast(200L)
-                    val iterations = target.effectRemainingMs?.let { loopsFor(it, loopMs) } ?: 0
-                    showEffect(target.effectKey, iterations) { patternEffect(target.look, loopMs) }
+                    val remaining = target.effectRemainingMs
+                    showEffect(target.effectKey, remainingMs = remaining) {
+                        patternEffect(target.look, loopMs, endDark = remaining != null)
+                    }
                 } else {
                     pushFrame(
                         renderer.renderFrame(

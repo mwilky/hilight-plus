@@ -195,7 +195,8 @@ class PixelLightsManager {
     /**
      * Hands [effect] to the lights hardware, which loops it by itself until something replaces
      * it: another effect, a frame, or the session closing. [iterations] of 0 loops until replaced;
-     * more than that stops after that many loops, leaving the ring dark. Returns false if the
+     * more than that stops after that many loops, holding the effect's last keyframe (so a
+     * stopping effect has to end on black to leave the ring dark). Returns false if the
      * service refused it, so the caller can fall back to frames.
      */
     fun playEffect(effect: RingEffect, iterations: Int = 0): Boolean {

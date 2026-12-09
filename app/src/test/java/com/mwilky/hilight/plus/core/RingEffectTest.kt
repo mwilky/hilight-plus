@@ -229,4 +229,30 @@ class RingEffectTest {
             }
         }
     }
+
+    @Test
+    fun timedEffectsEndOnBlackWithinTheHardwareBudget() {
+        // When its loops run out the hardware holds the last keyframe, so a timed effect that
+        // ended lit would leave the ring lit while the phone sleeps.
+        fun check(label: String, effect: RingEffect, plain: RingEffect) {
+            assertTrue("$label keyframes", effect.leds.all { it.colors.size <= RingEffect.MAX_KEYFRAMES })
+            assertTrue("$label ends black", effect.leds.all { it.colors.last() == 0xFF000000.toInt() })
+            assertEquals("$label one frame longer", plain.durationMs + 33L, effect.durationMs)
+        }
+        for (pattern in PatternMode.entries.filter { it != PatternMode.OFF }) {
+            for (speed in listOf(MIN_SPEED, 1f, MAX_SPEED)) {
+                val loop = pattern.speedMs(speed)
+                val frame = { t: Long -> renderer.renderFrame(pattern.id, 0xFF4285F4L, 1f, loop, t) }
+                check("$pattern x$speed", RingEffect.sample(loop, 33L, 8, endDark = true, frame), RingEffect.sample(loop, 33L, 8, frameAt = frame))
+            }
+        }
+        val palette = longArrayOf(0xFFFF0000L, 0xFF00FF00L, 0xFF0000FFL, 0xFFFFAA00L)
+        for (animation in SplitAnimation.entries) {
+            for (arcs in 2..4) {
+                val loop = PatternRenderer.splitLoopMs(animation, arcs, 8)
+                val frame = { t: Long -> renderer.renderSplitFrame(palette.copyOf(arcs), SplitLook(), t, 8, animation) }
+                check("$animation x$arcs", RingEffect.sample(loop, 33L, 8, endDark = true, frame), RingEffect.sample(loop, 33L, 8, frameAt = frame))
+            }
+        }
+    }
 }
