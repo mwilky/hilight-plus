@@ -232,24 +232,29 @@ class RingEffectTest {
 
     @Test
     fun timedEffectsEndOnBlackWithinTheHardwareBudget() {
+        val black = 0xFF000000.toInt()
         // When its loops run out the hardware holds the last keyframe, so a timed effect that
         // ended lit would leave the ring lit while the phone sleeps.
         fun check(label: String, effect: RingEffect, plain: RingEffect) {
             assertTrue("$label keyframes", effect.leds.all { it.colors.size <= RingEffect.MAX_KEYFRAMES })
-            assertTrue("$label ends black", effect.leds.all { it.colors.last() == 0xFF000000.toInt() })
-            assertEquals("$label one frame longer", plain.durationMs + 33L, effect.durationMs)
+            assertTrue("$label ends black", effect.leds.all { it.colors.last() == black })
+            val alreadyEndsDark = plain.leds.all { it.colors.last() == black } ||
+                (!plain.linear && plain.leds.all { it.colors.size >= 2 && it.colors[it.colors.size - 2] == black })
+            val expectedDuration = if (alreadyEndsDark) plain.durationMs else plain.durationMs + 33L
+            assertEquals("$label duration", expectedDuration, effect.durationMs)
         }
         for (pattern in PatternMode.entries.filter { it != PatternMode.OFF }) {
             for (speed in listOf(MIN_SPEED, 1f, MAX_SPEED)) {
                 val loop = pattern.speedMs(speed)
                 val frame = { t: Long -> renderer.renderFrame(pattern.id, 0xFF4285F4L, 1f, loop, t) }
-                val timed = RingEffect.sample(loop, 33L, 8, endDark = true, frame)
+                val timed = RingEffect.sample(loop, 33L, 8, endDark = true, frameAt = frame)
                 val plain = RingEffect.sample(loop, 33L, 8, frameAt = frame)
                 check("$pattern x$speed", timed, plain)
                 if (speed == 1f) {
                     // Reserving a keyframe for the black end still tracks the renderer across the loop.
                     var worst = 0
-                    for (t in 0L..plain.durationMs step 10L) {
+                    val sampleEnd = if (timed.linear) plain.durationMs else plain.durationMs - 1L
+                    for (t in 0L..sampleEnd step 10L) {
                         val nearby = (-33L..33L step 11L).map { dt ->
                             renderer.renderFrame(pattern.id, 0xFF4285F4L, 1f, loop, patternTime(plain, pattern, (t + dt).coerceAtLeast(0L)))
                         }
@@ -272,8 +277,43 @@ class RingEffectTest {
             for (arcs in 2..4) {
                 val loop = PatternRenderer.splitLoopMs(animation, arcs, 8)
                 val frame = { t: Long -> renderer.renderSplitFrame(palette.copyOf(arcs), SplitLook(), t, 8, animation) }
-                check("$animation x$arcs", RingEffect.sample(loop, 33L, 8, endDark = true, frame), RingEffect.sample(loop, 33L, 8, frameAt = frame))
+                check("$animation x$arcs", RingEffect.sample(loop, 33L, 8, endDark = true, frameAt = frame), RingEffect.sample(loop, 33L, 8, frameAt = frame))
             }
+        }
+    }
+
+    @Test
+    fun timedStaticEffectsHoldSteadyWithoutLooping() {
+        val black = 0xFF000000.toInt()
+        val palette = longArrayOf(0xFFFF0000L, 0xFF00FF00L, 0xFF0000FFL)
+        val staticLooks = listOf(
+            "solid" to { t: Long -> renderer.renderFrame(PatternMode.SOLID.id, 0xFF4285F4L, 1f, 1000L, t) },
+            "dnd_minus" to { t: Long -> renderer.renderFrame(PatternMode.DND_MINUS.id, 0xFF4285F4L, 1f, 1000L, t) },
+            "dnd_crescent" to { t: Long -> renderer.renderFrame(PatternMode.DND_CRESCENT.id, 0xFF4285F4L, 1f, 1000L, t) },
+            "split_solid" to { t: Long -> renderer.renderSplitFrame(palette, SplitLook(), t, 8, SplitAnimation.SOLID) }
+        )
+        for ((label, frame) in staticLooks) {
+            val expected = frame(0L)
+            for (durationMs in listOf(5_000L, 30_000L, 60_000L, 300_000L)) {
+                val effect = RingEffect.sample(1000L, 33L, 8, endDark = true, holdForMs = durationMs, frameAt = frame)
+                assertFalse("$label ${durationMs}ms stepped", effect.linear)
+                assertTrue("$label ${durationMs}ms covers duration", effect.durationMs in durationMs until durationMs + 33L)
+                effect.leds.forEachIndexed { led, seq ->
+                    assertTrue("$label ${durationMs}ms keyframes", seq.colors.size <= RingEffect.MAX_KEYFRAMES)
+                    assertEquals("$label ${durationMs}ms delay[0]", 0L, seq.delaysMs[0])
+                    seq.delaysMs.drop(1).forEach { delay ->
+                        assertEquals("$label delay $delay aligned", 0L, delay % 33L)
+                        assertTrue("$label delay $delay within hold limit", delay in 33L..RingEffect.MAX_HOLD_MS)
+                    }
+                    assertEquals("$label ${durationMs}ms steady", expected[led] and 0xFFFFFF, colorAt(seq, 0L, false))
+                    assertEquals("$label ${durationMs}ms before end", expected[led] and 0xFFFFFF, colorAt(seq, effect.durationMs - 1L, false))
+                    assertEquals("$label ${durationMs}ms ends black", black, seq.colors.last())
+                }
+            }
+            // Past the ~8 minute single-shot budget it falls back cleanly within MAX_KEYFRAMES.
+            val fallback = RingEffect.sample(1000L, 33L, 8, endDark = true, holdForMs = 600_000L, frameAt = frame)
+            assertTrue("$label fallback keyframes", fallback.leds.all { it.colors.size <= RingEffect.MAX_KEYFRAMES })
+            assertTrue("$label fallback ends black", fallback.leds.all { it.colors.last() == black })
         }
     }
 }

@@ -39,6 +39,13 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
         private const val ROTATION_PROBES = 16
         private const val ROTATION_MATCH = 3
 
+        /**
+         * Longest one LED is asked to hold a colour without an intermediate keyframe. Delays past
+         * 65.5s wrap on the Pixel lights controller, so longer holds are split into repeated
+         * keyframes of at most this length.
+         */
+        const val MAX_HOLD_MS = CountdownRing.MAX_HOLD_MS
+
         private const val OPAQUE_BLACK = 0xFF000000.toInt()
 
         /**
@@ -56,25 +63,67 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
          * place on the ring. Its loop is stretched to the nearest length that makes every shift a
          * whole number of hardware frames, so it moves evenly and every LED looks the same.
          *
-         * With [endDark], every LED's loop ends on one extra black keyframe, a hardware frame
-         * after the loop. When a set number of loops runs out the hardware holds the last
-         * keyframe, so a timed effect then goes dark by itself, even while the phone sleeps.
+         * With [endDark], the effect is guaranteed to end on black so the hardware goes dark when a
+         * finite number of iterations finishes, even while the phone sleeps:
+         * - Static looks with [holdForMs] that fit in [MAX_KEYFRAMES] (up to ~8 min in 60s steps)
+         *   go out as one steady hold ending on black, avoiding any between-loop flicker.
+         * - Looks already dark at the loop end (or stepped looks ending in a dark rest) stay dark
+         *   there without adding an extra frame or giving up a keyframe.
+         * - Continuous looks lit at the seam end each loop on one extra black frame.
          */
         fun sample(
             loopMs: Long,
             periodMs: Long,
             ledCount: Int,
             endDark: Boolean = false,
+            holdForMs: Long? = null,
             frameAt: (Long) -> IntArray
         ): RingEffect {
             val period = max(1L, periodMs)
-            val budget = if (endDark) MAX_KEYFRAMES - 1 else MAX_KEYFRAMES
-            val effect = loop(loopMs, period, ledCount, budget, frameAt)
-            if (!endDark) return effect
+            val plain = loop(loopMs, period, ledCount, MAX_KEYFRAMES, frameAt)
+            if (!endDark) return plain
+            if (plain.isStatic && holdForMs != null) {
+                holdOrNull(plain.leds.map { it.colors[0] }.toIntArray(), holdForMs, period)?.let { return it }
+            }
+            if (plain.leds.all { it.colors.last() == OPAQUE_BLACK }) return plain
+            if (!plain.linear && plain.leds.all { it.colors.size >= 2 && it.colors[it.colors.size - 2] == OPAQUE_BLACK }) {
+                val leds = plain.leds.map { seq ->
+                    val colors = seq.colors.copyOf().also { it[it.lastIndex] = OPAQUE_BLACK }
+                    LedSequence(seq.delaysMs, colors)
+                }
+                return RingEffect(leds, linear = false)
+            }
+            val effect = loop(loopMs, period, ledCount, MAX_KEYFRAMES - 1, frameAt)
             val leds = effect.leds.map { seq ->
                 LedSequence(seq.delaysMs + period, seq.colors + OPAQUE_BLACK)
             }
             return RingEffect(leds, effect.linear)
+        }
+
+        /**
+         * Holds each LED's colour from [colors] steady for [durationMs], then switches to black at
+         * the end as a single-shot stepped effect. Returns null if [durationMs] needs more than
+         * [MAX_KEYFRAMES] keyframes to keep every hold within [MAX_HOLD_MS].
+         */
+        private fun holdOrNull(colors: IntArray, durationMs: Long, period: Long): RingEffect? {
+            if (colors.isEmpty()) return null
+            val end = alignUp(max(period, durationMs), period)
+            val holdMax = max(period, MAX_HOLD_MS / period * period)
+            val times = ArrayList<Long>()
+            var t = 0L
+            while (t < end) {
+                times += t
+                if (times.size >= MAX_KEYFRAMES) return null
+                t = minOf(end, t + holdMax)
+            }
+            times += end
+            val delays = LongArray(times.size) { i -> if (i == 0) 0L else times[i] - times[i - 1] }
+            val leds = List(colors.size) { led ->
+                val steady = opaque(colors[led])
+                val seqColors = IntArray(times.size) { i -> if (i == times.lastIndex) OPAQUE_BLACK else steady }
+                LedSequence(delays.copyOf(), seqColors)
+            }
+            return RingEffect(leds, linear = false)
         }
 
         private fun loop(loopMs: Long, period: Long, ledCount: Int, budget: Int, frameAt: (Long) -> IntArray): RingEffect {

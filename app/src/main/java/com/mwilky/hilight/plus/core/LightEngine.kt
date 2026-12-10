@@ -1081,8 +1081,8 @@ class LightEngine {
     }
 
     /** One loop of a rule pattern, lasting [loopMs], as a hardware effect. */
-    private fun patternEffect(look: AlertLook, loopMs: Long, endDark: Boolean): RingEffect =
-        RingEffect.sample(loopMs, lights.effectPeriodMs, lights.ledCount, endDark) { t ->
+    private fun patternEffect(look: AlertLook, loopMs: Long, endDark: Boolean, holdForMs: Long? = null): RingEffect =
+        RingEffect.sample(loopMs, lights.effectPeriodMs, lights.ledCount, endDark, holdForMs) { t ->
             renderer.renderFrame(look.pattern, look.color, look.brightness, look.speedMs, t, lights.ledCount)
         }
 
@@ -1405,7 +1405,7 @@ class LightEngine {
                     val loopMs = PatternRenderer.splitLoopMs(target.animation, target.colors.size, count, target.speed)
                     val remaining = target.effectRemainingMs
                     showEffect(target.effectKey, remainingMs = remaining) {
-                        RingEffect.sample(loopMs, period, count, endDark = remaining != null) { t ->
+                        RingEffect.sample(loopMs, period, count, endDark = remaining != null, holdForMs = remaining) { t ->
                             renderer.renderSplitFrame(target.colors, target.look, t, count, target.animation, target.speed)
                         }
                     }
@@ -1429,7 +1429,7 @@ class LightEngine {
                     val loopMs = target.look.speedMs.coerceAtLeast(200L)
                     val remaining = target.effectRemainingMs
                     showEffect(target.effectKey, remainingMs = remaining) {
-                        patternEffect(target.look, loopMs, endDark = remaining != null)
+                        patternEffect(target.look, loopMs, endDark = remaining != null, holdForMs = remaining)
                     }
                 } else {
                     pushFrame(
