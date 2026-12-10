@@ -243,7 +243,28 @@ class RingEffectTest {
             for (speed in listOf(MIN_SPEED, 1f, MAX_SPEED)) {
                 val loop = pattern.speedMs(speed)
                 val frame = { t: Long -> renderer.renderFrame(pattern.id, 0xFF4285F4L, 1f, loop, t) }
-                check("$pattern x$speed", RingEffect.sample(loop, 33L, 8, endDark = true, frame), RingEffect.sample(loop, 33L, 8, frameAt = frame))
+                val timed = RingEffect.sample(loop, 33L, 8, endDark = true, frame)
+                val plain = RingEffect.sample(loop, 33L, 8, frameAt = frame)
+                check("$pattern x$speed", timed, plain)
+                if (speed == 1f) {
+                    // Reserving a keyframe for the black end still tracks the renderer across the loop.
+                    var worst = 0
+                    for (t in 0L..plain.durationMs step 10L) {
+                        val nearby = (-33L..33L step 11L).map { dt ->
+                            renderer.renderFrame(pattern.id, 0xFF4285F4L, 1f, loop, patternTime(plain, pattern, (t + dt).coerceAtLeast(0L)))
+                        }
+                        for (led in 0 until 8) {
+                            val shown = colorAt(timed.leds[led], t, timed.linear)
+                            val error = intArrayOf(16, 8, 0).maxOf { shift ->
+                                val values = nearby.map { (it[led] ushr shift) and 0xFF }
+                                val v = (shown ushr shift) and 0xFF
+                                maxOf(0, values.min() - v, v - values.max())
+                            }
+                            worst = max(worst, error)
+                        }
+                    }
+                    assertTrue("$pattern timed worst error $worst", worst <= 24)
+                }
             }
         }
         val palette = longArrayOf(0xFFFF0000L, 0xFF00FF00L, 0xFF0000FFL, 0xFFFFAA00L)

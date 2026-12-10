@@ -1656,8 +1656,14 @@ class LightEngine {
         DebugLog.i(TAG, "Ring -> $reason")
     }
 
-    /** See [PixelLightsManager.ringMismatch]. Under the lock so it can't race a frame. */
-    fun ringMismatch(): String? = synchronized(lock) { lights.ringMismatch() }
+    /**
+     * See [PixelLightsManager.ringMismatch]. Catches up with any deadline that passed while the
+     * CPU slept first, so a timed effect the hardware already ended doesn't look like a mismatch.
+     */
+    fun ringMismatch(): String? = synchronized(lock) {
+        tick()
+        lights.ringMismatch()
+    }
 
     /** Everything the engine is holding, for a debug report. */
     fun describeState(): String = synchronized(lock) {

@@ -141,8 +141,13 @@ class RingEffect(val leds: List<LedSequence>, val linear: Boolean) {
             val vertices: List<Int> = if (stepped || changes.isEmpty()) {
                 changes.ifEmpty { listOf(0) }
             } else {
-                // Start the reduction at the sharpest change, so a comet's head is a keyframe.
-                val start = (0 until n).maxBy { channelDistance(base[it], base[Math.floorMod(it - 1, n)]) }
+                // Start the reduction at the sharpest bend, so a corner or peak is pinned rather
+                // than a mid-ramp sample (which would cost a vertex on loops like Rainbow).
+                val start = (0 until n).maxBy {
+                    val prev = base[Math.floorMod(it - 1, n)]
+                    val next = base[(it + 1) % n]
+                    channelDistance(base[it], lerp(prev, next, 0.5))
+                }
                 val times = LongArray(n + 1) { it * step }
                 val colors = IntArray(n + 1) { base[(start + it) % n] }
                 // Each LED's loop starts partway along this one, which costs it one more keyframe
