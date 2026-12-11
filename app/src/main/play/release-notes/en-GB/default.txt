@@ -1,7 +1,7 @@
-• Lights with a time limit, like Newest only, now always go dark when the time is up, even while the phone sleeps.
+• New in Settings: Tasker, MacroDroid or Home Assistant can light or pause the rear lights.
+• Timed lights, like Newest only, now always go dark when the time is up, even while the phone sleeps.
 • A call rule set to Off no longer lights up.
 • Gemini lights now work with a work profile or Private Space.
-• Folding, unfolding or rotating keeps open dialogs and unsaved rule changes.
-• Screens and pickers fit better on the Fold's cover screen.
-• Back in setup returns to the previous step.
+• Folding or rotating keeps open dialogs and unsaved rule changes.
+• Screens fit better on the Fold's cover screen.
 • Clearer wording and better TalkBack support.

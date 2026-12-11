@@ -12,7 +12,7 @@ CALLS
 NOTIFICATIONS
 • Rules for each app and for each person who messages you
 • Switch off an app's individual notification channels, such as promotions or group chats, while the rest of the app still lights
-• Text rules: light up when a notification's title or message contains, or is exactly, some text, such as a delivery update or a verification code
+• Text rules: light up when a notification's title or message contains, or is exactly, some text
 • Timers and downloads on the lights: a timer, such as Clock's, empties them as it counts down, and a download fills them up, for any app you choose
 • Auto colour that matches the app's own icon
 • Several alerts at once: show the newest, for a set time or until dismissed, take turns, or split the lights between them
@@ -33,7 +33,7 @@ DO NOT DISTURB
 Show at a glance that Do Not Disturb is on, with six calm looks of its own, and an optional sweep round the lights as it turns on and off.
 
 CAMERA
-A light that shows you're filming. One light comes on while video records on a rear camera, so people being filmed can see it. Off by default, with four looks of its own. It uses the LED furthest from the lenses to limit glare in the footage, and only shows for video recorded with sound.
+A light that shows you're filming. One light comes on while video records on a rear camera, so people being filmed can see it. Off by default, with four looks of its own. It uses the LED furthest from the lenses to limit glare, and only shows for video recorded with sound.
 
 CONDITIONS
 • Pocket mode: stays dark in a pocket or bag and lights once the phone is out
@@ -45,8 +45,11 @@ CONDITIONS
 • Priority list: drag calls, Gemini, notifications, timers, battery and Do Not Disturb into the order you want. When one is kept dark, the next shows instead
 • Pause from a Quick Settings tile: everything or just some features, for an hour, until morning or until you resume
 
+AUTOMATION
+Let Tasker, MacroDroid or Home Assistant light the rear lights in any pattern and colour, or pause and resume them. Off by default.
+
 SETUP
-No root and no Shizuku needed. HiLight Plus pairs once with your phone's own Wireless debugging, and guided setup walks you through it. After that it reconnects by itself, even after a restart. Shizuku is still supported if you already use it. Developer options needs to stay on.
+No root and no Shizuku needed. HiLight Plus pairs once with your phone's own Wireless debugging, and guided setup walks you through it. After that it reconnects by itself, even after a restart. Shizuku works too. Developer options needs to stay on.
 
 BACKUP
 Save your rules and settings to a file and restore them after a reinstall. Part of the full version.
