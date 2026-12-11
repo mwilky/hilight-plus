@@ -57,6 +57,8 @@ class SettingsBackupTest {
         assertFalse(AppStore.isCompatibleBackupValue("quiet_hours_start_min", "22:00"))
         assertTrue(AppStore.isCompatibleBackupValue("other_contacts_brightness", 0.5f))
         assertFalse(AppStore.isCompatibleBackupValue("other_contacts_brightness", 50))
+        assertTrue(AppStore.isCompatibleBackupValue("automation_intents_enabled", true))
+        assertFalse(AppStore.isCompatibleBackupValue("automation_intents_enabled", "true"))
         assertTrue(AppStore.isCompatibleBackupValue("future_unknown_key", "anything"))
     }
 

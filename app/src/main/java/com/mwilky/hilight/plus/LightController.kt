@@ -55,6 +55,7 @@ class LightController private constructor(private val app: Application) {
     private var lastCameraLightEntitled = true
     private var recordingLightOn = false
     private var recordingHeartbeat: Job? = null
+    private var automationSensorJob: Job? = null
 
     private val dndReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -206,6 +207,11 @@ class LightController private constructor(private val app: Application) {
         scope.launch {
             store.cameraHold.collect { enabled ->
                 daemon.setCameraHoldEnabled(enabled)
+            }
+        }
+        scope.launch {
+            store.automationIntentsEnabled.collect { enabled ->
+                if (!enabled) stopAutomation()
             }
         }
         scope.launch {
@@ -490,6 +496,74 @@ class LightController private constructor(private val app: Application) {
      */
     fun cancelTestPattern() {
         daemon.cancelTestAlert()
+    }
+
+    /**
+     * Plays an opt-in external automation trigger for [durationMs] and retains orientation/pocket
+     * sensors only while the trigger is active and respects conditions.
+     */
+    fun triggerAutomation(
+        pattern: PatternMode,
+        color: Long,
+        brightness: Float = DEFAULT_BRIGHTNESS,
+        speed: Float = DEFAULT_SPEED,
+        durationMs: Long = AutomationIntents.DEFAULT_DURATION_SEC * 1000L,
+        requiresFaceDown: Boolean = false,
+        dndMode: DndMode = DndMode.INHERIT,
+        quietHoursMode: QuietHoursMode = QuietHoursMode.INHERIT,
+        respectConditions: Boolean = true
+    ) {
+        if (pattern == PatternMode.OFF) {
+            stopAutomation()
+            return
+        }
+        val boundedMs = durationMs.coerceIn(
+            com.mwilky.hilight.plus.core.LightEngine.MIN_AUTOMATION_MS,
+            com.mwilky.hilight.plus.core.LightEngine.MAX_AUTOMATION_MS
+        )
+        scope.launch {
+            automationSensorJob?.cancel()
+            if (requiresFaceDown) {
+                DeviceOrientationDetector.retainMonitoring(app, DeviceOrientationDetector.TOKEN_AUTOMATION)
+            } else {
+                DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_AUTOMATION)
+            }
+            if (respectConditions) {
+                PocketDetector.retain(app, PocketDetector.TOKEN_AUTOMATION)
+            } else {
+                PocketDetector.release(PocketDetector.TOKEN_AUTOMATION)
+            }
+            automationSensorJob = launch {
+                try {
+                    delay(boundedMs + 1_000L)
+                } finally {
+                    DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_AUTOMATION)
+                    PocketDetector.release(PocketDetector.TOKEN_AUTOMATION)
+                }
+            }
+        }
+        noteAlertLit()
+        daemon.triggerAutomation(
+            pattern = pattern.id,
+            color = color,
+            brightness = brightness,
+            speedMs = pattern.speedMs(speed, 1000L),
+            durationMs = boundedMs,
+            requiresFaceDown = requiresFaceDown,
+            dndMode = dndMode,
+            quietHoursMode = quietHoursMode,
+            respectConditions = respectConditions
+        )
+    }
+
+    fun stopAutomation() {
+        scope.launch {
+            automationSensorJob?.cancel()
+            automationSensorJob = null
+            DeviceOrientationDetector.releaseMonitoring(DeviceOrientationDetector.TOKEN_AUTOMATION)
+            PocketDetector.release(PocketDetector.TOKEN_AUTOMATION)
+        }
+        daemon.stopAutomation()
     }
 
     /**

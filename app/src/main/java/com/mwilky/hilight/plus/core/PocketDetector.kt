@@ -27,6 +27,7 @@ object PocketDetector {
     const val TOKEN_CALL = "call"
     const val TOKEN_BATTERY = "battery"
     const val TOKEN_DND = "dnd"
+    const val TOKEN_AUTOMATION = "automation"
 
     private const val TAG = "PocketDetector"
 

@@ -99,6 +99,7 @@ Pixel's built-in HiLight uses the rear lights for calls from favourites and Gemi
 - Settings backup on the About page, with the full version: save every rule and setting to a file you choose, and restore it after a reinstall. The purchase isn't in the file (Google Play restores it), and the connection to the lights is set up again after reinstalling.
 - Google Play's own rating sheet, shown at most once every 90 days and only once the app has proved itself: installed for three days, a custom rule saved, the lights switched on ten times, and working. Also offered right after the purchase. Play decides whether it actually appears. A Rate on Google Play row on the About page opens the listing any time.
 - A Reset lights button that restarts the daemon, freeing lights stuck on a stale light session without restarting the phone. Waiting notifications and a ringing call light again once it reconnects. The app also checks the lights on unlock and resets automatically if the LEDs don't show what the daemon last sent.
+- Optional automation broadcast intents for Tasker, MacroDroid and the Home Assistant Companion App (`command_broadcast_intent`), switched on under Settings. External automations can trigger a custom pattern, colour, brightness, speed and duration (capped at 5 minutes), stop an active automation light, or pause and resume lights. Includes an in-app intent reference with copyable examples and a live test trigger.
 
 ## Requirements
 

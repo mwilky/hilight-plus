@@ -89,4 +89,8 @@ interface IHiLightService {
     // Whether everything but the recording light stays dark while a rear camera is open. On
     // until the app says otherwise; setRearCameraActive is still sent either way.
     void setCameraHoldEnabled(boolean enabled);
+    // Transient alert triggered by an external automation broadcast (Tasker, MacroDroid, Home
+    // Assistant). Always bounded by a finite timeout; cleared by stopAutomation or turnOff.
+    void triggerAutomation(String pattern, long color, float brightness, long speedMs, long durationMs, boolean requiresFaceDown, String dndMode, String quietHoursMode, boolean respectConditions);
+    void stopAutomation();
 }

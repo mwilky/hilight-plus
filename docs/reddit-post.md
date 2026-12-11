@@ -81,6 +81,7 @@ And best of all, no root and no Shizuku needed!
 * Debug log you can share if something goes wrong (contact names are left out).
 * Back up and restore your rules to a file once you've bought the full version.
 * Reset lights button for stuck lights, and an automatic check on unlock.
+* Optional broadcast intents under Settings for Tasker, MacroDroid and Home Assistant (`command_broadcast_intent`) so you can trigger custom patterns/colours or pause and resume the lights from your own automations, with copyable examples built into the app.
 
 **Requirements**
 

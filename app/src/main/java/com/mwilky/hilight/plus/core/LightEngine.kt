@@ -161,6 +161,18 @@ class LightEngine {
     // gating, but never touches the notification queue or direct alert state, so it can't disturb them.
     private var testAlert: TestAlert? = null
 
+    private data class AutomationAlert(
+        val look: AlertLook,
+        val startedAtMs: Long,
+        val expiresAtMs: Long,
+        val conditions: AlertConditions,
+        val respectConditions: Boolean
+    )
+
+    // External automation trigger (Tasker / MacroDroid / Home Assistant). Bounded by a strict
+    // timeout and yields to test previews, recording indicator, DND flash, and ringing calls.
+    private var automationAlert: AutomationAlert? = null
+
     /** How the ring looks during one Gemini state, and the conditions it shows under. */
     data class GeminiLookSpec(
         val look: AlertLook,
@@ -545,6 +557,47 @@ class LightEngine {
             testAlert = null
             needsSessionReset = true
             DebugLog.i(TAG, "cancelTestAlert")
+            wake()
+        }
+    }
+
+    /**
+     * Plays a finite external automation trigger (Tasker, MacroDroid, Home Assistant) without
+     * disturbing queued notifications or background layers. Always expires within [MAX_AUTOMATION_MS].
+     */
+    fun triggerAutomation(
+        pattern: String,
+        color: Long,
+        brightness: Float,
+        speedMs: Long,
+        durationMs: Long,
+        requiresFaceDown: Boolean = false,
+        dndMode: DndMode = DndMode.INHERIT,
+        quietHoursMode: QuietHoursMode = QuietHoursMode.INHERIT,
+        respectConditions: Boolean = true
+    ) {
+        synchronized(lock) {
+            val now = SystemClock.elapsedRealtime()
+            val boundedMs = durationMs.coerceIn(MIN_AUTOMATION_MS, MAX_AUTOMATION_MS)
+            automationAlert = AutomationAlert(
+                look = AlertLook(pattern, color, brightness, speedMs),
+                startedAtMs = now,
+                expiresAtMs = now + boundedMs,
+                conditions = AlertConditions(requiresFaceDown, dndMode, quietHoursMode),
+                respectConditions = respectConditions
+            )
+            needsSessionReset = true
+            DebugLog.i(TAG, "triggerAutomation: pattern=$pattern, color=${hex(color)}, durationMs=$boundedMs, respectConditions=$respectConditions")
+            wake()
+        }
+    }
+
+    fun stopAutomation() {
+        synchronized(lock) {
+            if (automationAlert == null) return
+            automationAlert = null
+            needsSessionReset = true
+            DebugLog.i(TAG, "stopAutomation")
             wake()
         }
     }
@@ -954,6 +1007,7 @@ class LightEngine {
             currentAlertIndex = 0
             splitIntro = null
             testAlert = null
+            automationAlert = null
             geminiState = null
             countdown = null
             countdownEffectEndsAtMs = null
@@ -1012,6 +1066,7 @@ class LightEngine {
     private fun idleWaitMs(now: Long): Long {
         var due = now + IDLE_TICK_MS
         testAlert?.let { due = minOf(due, it.expiresAtMs) }
+        automationAlert?.let { due = minOf(due, it.expiresAtMs) }
         if (directAlert != null && directAlertSinceMs == null) due = minOf(due, now + directAlertTimer.remainingMs(now))
         activeAlerts.forEach { if (it.expiresAtMs != Long.MAX_VALUE) due = minOf(due, it.expiresAtMs) }
         nextTurnAtMs?.let { due = minOf(due, it) }
@@ -1219,6 +1274,10 @@ class LightEngine {
             testAlert = null
             DebugLog.d(TAG, "Test alert expired")
         }
+        if (automationAlert != null && now >= automationAlert!!.expiresAtMs) {
+            automationAlert = null
+            DebugLog.d(TAG, "Automation alert expired")
+        }
         geminiState?.let {
             if (now - geminiStateSinceMs >= GeminiLogParser.maxDurationMs(it)) {
                 DebugLog.w(TAG, "Gemini ${it.id} ran past its limit; treating Gemini as idle")
@@ -1280,6 +1339,7 @@ class LightEngine {
         }
 
         val test = testAlert
+        val automation = automationAlert?.takeIf { automationVisible(it, nowMinutes) }
         val geminiLook = geminiState?.takeIf { geminiEnabled && !paused(PauseFeature.GEMINI) }
             ?.let { state -> geminiLooks[state]?.let { state to it } }
             ?.takeIf { (_, spec) -> spec.conditions.isVisible(nowMinutes) }
@@ -1324,6 +1384,13 @@ class LightEngine {
                 // it's done.
                 dndTarget(dndShow, now)
             }
+            automation != null && !callVisible -> RenderTarget.Pattern(
+                reason = "automation ${automation.look.pattern} ${hex(automation.look.color)}",
+                look = automation.look,
+                elapsedMs = now - automation.startedAtMs,
+                effectKey = listOf("automation", automation),
+                effectRemainingMs = automation.expiresAtMs - now
+            )
             else -> selectChannelTarget(
                 now = now,
                 nowMinutes = nowMinutes,
@@ -1677,6 +1744,7 @@ class LightEngine {
             appendLine("pause=${describePause()}, rearCamera=$rearCameraActive, cameraHold=$cameraHoldEnabled, inPocket=$inPocket")
             appendLine("recording=${recordingLight?.let { "${it.look.pattern} ${hex(it.look.color)}, for ${(now - it.startedAtMs) / 1000}s, updated ${(now - recordingUpdatedAtMs) / 1000}s ago" }}")
             appendLine("test=${testAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, ${it.expiresAtMs - now}ms left" }}")
+            appendLine("automation=${automationAlert?.let { "${it.look.pattern} ${hex(it.look.color)}, ${it.expiresAtMs - now}ms left, respect=${it.respectConditions}, ${it.conditions.summary()}" }}")
             appendLine("gemini=${if (geminiEnabled) "on, ${geminiState?.id ?: "idle"}${geminiState?.let { ", for ${(now - geminiStateSinceMs) / 1000}s" } ?: ""}, looks=${geminiLooks.map { "${it.key.id}:${it.value.look.pattern}" }}" else "off"}")
             val dndAge = if (dndStateUpdatedAtMs == 0L) "never" else "${(now - dndStateUpdatedAtMs) / 1000}s ago"
             appendLine("dndIndicator=${dndIndicator?.let { "${it.look.pattern} ${hex(it.look.color)}, indicator=${it.showIndicator}, showFor=${it.showForMs}, flash=${it.flashOnChange}, overBattery=${it.overridesBattery}, faceDown=${it.conditions.requiresFaceDown}, quiet=${it.conditions.quietHoursMode}" } ?: "off"}, dnd on for ${if (dndActive) "${(now - dndActiveSinceMs) / 1000}s" else "-"}, updated $dndAge, flash=${dndFlash?.let { if (it.turningOn) "on" else "off" }}")
@@ -1800,10 +1868,18 @@ class LightEngine {
             batteryLayerWantsToRender(config, SystemClock.elapsedRealtime())
     }
 
+    private fun automationVisible(alert: AutomationAlert, nowMinutes: Int): Boolean {
+        if (cameraHeld) return false
+        if (!alert.respectConditions) return true
+        if (inPocket) return false
+        if (pause?.let { it.isActive() && it.pausesEverything } == true) return false
+        return alert.conditions.isVisible(nowMinutes)
+    }
+
     /** Whether any non-notification layer has something to show, so blanking alerts won't disturb it. */
     private fun hasOtherActiveLayer(): Boolean =
         incomingCallAlert != null || inCallAlert != null || recordingLight != null ||
-            testAlert != null || geminiState != null || idleLayerActiveNow()
+            testAlert != null || automationAlert != null || geminiState != null || idleLayerActiveNow()
 
     /** Whether a layer that fills the idle slot (battery or DND) has something to show, so the ring shouldn't be blanked. */
     private fun idleLayerActiveNow(): Boolean =
@@ -1864,6 +1940,10 @@ class LightEngine {
         // A test always hands the ring back, even if a caller (or a mismatched app build) asks
         // for a duration that would otherwise leave it lit for good.
         private const val MAX_TEST_MS = 60_000L
+
+        // External automation triggers always carry a hard timeout so a script can't strand LEDs on.
+        const val MIN_AUTOMATION_MS = 1_000L
+        const val MAX_AUTOMATION_MS = 300_000L
 
         // Clock's longest timer is under 100 hours; nothing sensible asks for more.
         private const val MAX_COUNTDOWN_MS = 100 * 3_600_000L

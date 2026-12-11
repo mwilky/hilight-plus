@@ -3,9 +3,11 @@ package com.mwilky.hilight.plus.ui
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mwilky.hilight.plus.AppNotificationRule
+import com.mwilky.hilight.plus.AutomationIntents
 import com.mwilky.hilight.plus.BatterySettings
 import com.mwilky.hilight.plus.BuiltInStyle
 import com.mwilky.hilight.plus.CameraLightSettings
@@ -102,6 +104,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setSuppressDuringDnd(enabled: Boolean) = launch { store.setSuppressDuringDnd(enabled) }
     fun setPocketMode(enabled: Boolean) = launch { store.setPocketMode(enabled) }
     fun setCameraHold(enabled: Boolean) = launch { store.setCameraHold(enabled) }
+    fun setAutomationIntentsEnabled(enabled: Boolean) = launch { store.setAutomationIntentsEnabled(enabled) }
+
+    fun sendTestAutomationIntent() {
+        val app = getApplication<Application>()
+        app.sendBroadcast(
+            Intent(AutomationIntents.ACTION_TRIGGER_LIGHT).apply {
+                setPackage(app.packageName)
+                putExtra(AutomationIntents.EXTRA_PATTERN, PatternMode.COMET.id)
+                putExtra(AutomationIntents.EXTRA_COLOR, "#FF6D00")
+                putExtra(AutomationIntents.EXTRA_DURATION_SEC, 5)
+                putExtra(AutomationIntents.EXTRA_RESPECT_CONDITIONS, false)
+            }
+        )
+    }
     fun setChannelOrder(order: List<LightChannel>) = launch { store.setChannelOrder(order) }
     fun setQuietHoursEnabled(enabled: Boolean) = launch { store.setQuietHoursEnabled(enabled) }
     fun setQuietHoursWindow(startMinutes: Int, endMinutes: Int) = launch { store.setQuietHoursWindow(startMinutes, endMinutes) }

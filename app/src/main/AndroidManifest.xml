@@ -129,6 +129,20 @@
             android:name=".adb.PairingCodeReceiver"
             android:exported="false" />
 
+        <!-- Opt-in broadcast hook for Tasker, MacroDroid, and Home Assistant Companion App.
+             Ignored unless the user enables external intents in Settings. -->
+        <receiver
+            android:name=".AutomationReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.mwilky.hilight.plus.action.TRIGGER_LIGHT" />
+                <action android:name="com.mwilky.hilight.plus.action.STOP_LIGHT" />
+                <action android:name="com.mwilky.hilight.plus.action.PAUSE_LIGHTS" />
+                <action android:name="com.mwilky.hilight.plus.action.RESUME_LIGHTS" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".NotificationTrigger"
             android:exported="true"

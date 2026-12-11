@@ -516,6 +516,26 @@
     <string name="conditions_always_desc">Applies to all lights and cannot be overridden by individual rules.</string>
     <string name="conditions_camera_title">Camera in use</string>
     <string name="conditions_camera_desc">Keep the lights off while using a rear camera to avoid glare in photos and video. The recording indicator from the Camera tab still works.</string>
+    <string name="conditions_automation_title">Automation</string>
+    <string name="conditions_automation_desc">Control the rear lights from Tasker, MacroDroid or Home Assistant using broadcast intents.</string>
+    <string name="conditions_automation_toggle_title">Allow external intents</string>
+    <string name="conditions_automation_toggle_desc">Lets automation apps trigger, stop or pause the rear lights.</string>
+    <string name="conditions_automation_guide_title">Intent reference</string>
+    <string name="conditions_automation_guide_desc">Actions, extras and copyable examples for Tasker, MacroDroid and Home Assistant.</string>
+    <string name="automation_guide_title">Automation intents</string>
+    <string name="automation_guide_package_label">Package</string>
+    <string name="automation_guide_actions_header">Actions</string>
+    <string name="automation_guide_trigger_desc">Extras: pattern (solid, breathe, pulse, wave, comet, orbit, beacon, ripple, sparkle, rainbow), color (#RRGGBB or colour name), duration_sec (1–300, default 10), brightness (0.1–1.0 or 10–100), speed (0.5–2.0), respect_conditions (true or false).</string>
+    <string name="automation_guide_stop_desc">Clears any active automation light without affecting notifications or calls.</string>
+    <string name="automation_guide_pause_desc">Extras: features (all, or comma-separated calls, notifications, battery, gemini, dnd, camera), minutes (1–1440, omit for until resumed), until_morning (true or false).</string>
+    <string name="automation_guide_resume_desc">Ends any active pause.</string>
+    <string name="automation_guide_ha_header">Home Assistant example</string>
+    <string name="automation_guide_tasker_header">Tasker / MacroDroid example</string>
+    <string name="automation_guide_copy">Copy</string>
+    <string name="automation_guide_copied">Copied to clipboard</string>
+    <string name="automation_guide_test">Send test intent</string>
+    <string name="automation_guide_test_hint">Turn on Allow external intents and connect to the rear lights to run a live test.</string>
+    <string name="automation_guide_done">Done</string>
 
     <!-- Battery Screen -->
     <string name="battery_preview_level_format">Preview: %1$d%%</string>

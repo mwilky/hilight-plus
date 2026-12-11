@@ -128,6 +128,7 @@ It can take over Gemini's listening, thinking and replying lights too, in looks 
 [*]Live debug log for the app and daemon, with one-tap share (contact names left out).
 [*]Back up your rules and settings to a file, and restore them after a reinstall (full version).
 [*]Reset lights button that frees stuck lights without a reboot, plus an automatic check on unlock.
+[*]Optional automation intents for Tasker, MacroDroid and Home Assistant Companion App ([I]command_broadcast_intent[/I]): trigger custom patterns, colours, brightness, speed and durations (up to 5 minutes), stop an active automation light, or pause and resume lights, with an in-app reference sheet and copyable examples under Settings.
 [*]Rate on Google Play from the About page. Play's rating sheet may also appear once the app has been working for a few days, at most every 90 days.
 [/LIST]
 

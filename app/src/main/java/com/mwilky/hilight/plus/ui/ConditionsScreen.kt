@@ -2,6 +2,8 @@
 
 package com.mwilky.hilight.plus.ui
 
+import android.content.ClipData
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -21,15 +23,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
@@ -47,6 +54,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -59,12 +68,15 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mwilky.hilight.plus.AutomationIntents
+import com.mwilky.hilight.plus.DaemonBridge
 import com.mwilky.hilight.plus.QuietHoursRepeat
 import com.mwilky.hilight.plus.QuietHoursSchedule
 import com.mwilky.hilight.plus.QuietWindow
@@ -84,6 +96,7 @@ import java.time.temporal.WeekFields
 @Composable
 fun ConditionsScreen(viewModel: HomeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val locale = LocalLocale.current.platformLocale
 
     ConditionsContent(
@@ -106,7 +119,11 @@ fun ConditionsScreen(viewModel: HomeViewModel = viewModel()) {
         onChangeQuietHoursWeekend = viewModel::setQuietHoursWeekend,
         onChangeQuietHoursDay = viewModel::setQuietHoursDay,
         channelOrder = state.channelOrder,
-        onChangeChannelOrder = viewModel::setChannelOrder
+        onChangeChannelOrder = viewModel::setChannelOrder,
+        automationIntentsEnabled = state.automationIntentsEnabled,
+        onToggleAutomationIntents = viewModel::setAutomationIntentsEnabled,
+        canTestAutomation = state.automationIntentsEnabled && connectionState == DaemonBridge.State.CONNECTED,
+        onSendTestAutomationIntent = viewModel::sendTestAutomationIntent
     )
 }
 
@@ -171,10 +188,15 @@ fun ConditionsContent(
     onChangeQuietHoursWeekend: (Int, Int) -> Unit,
     onChangeQuietHoursDay: (DayOfWeek, QuietWindow) -> Unit,
     channelOrder: List<LightChannel>,
-    onChangeChannelOrder: (List<LightChannel>) -> Unit
+    onChangeChannelOrder: (List<LightChannel>) -> Unit,
+    automationIntentsEnabled: Boolean,
+    onToggleAutomationIntents: (Boolean) -> Unit,
+    canTestAutomation: Boolean,
+    onSendTestAutomationIntent: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var editing by rememberSaveable(stateSaver = QuietTimeEditSaver) { mutableStateOf<QuietTimeEdit?>(null) }
+    var showAutomationGuide by rememberSaveable { mutableStateOf(false) }
     val mainWindow = QuietWindow(quietHoursStartMinutes, quietHoursEndMinutes)
     val weekendWindow = quietHoursSchedule.weekend ?: mainWindow
     val locale = LocalLocale.current.platformLocale
@@ -362,8 +384,51 @@ fun ConditionsContent(
                     )
                     PriorityList(order = channelOrder, onReorder = onChangeChannelOrder)
                 }
+
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RuleGroupHeader(
+                        text = stringResource(R.string.conditions_automation_title),
+                        description = stringResource(R.string.conditions_automation_desc)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        ConditionRow(
+                            index = 0,
+                            count = 2,
+                            title = stringResource(R.string.conditions_automation_toggle_title),
+                            subtitle = stringResource(R.string.conditions_automation_toggle_desc),
+                            icon = Icons.Rounded.Bolt,
+                            checked = automationIntentsEnabled,
+                            onCheckedChange = onToggleAutomationIntents
+                        )
+                        SegmentedListItem(
+                            onClick = { showAutomationGuide = true },
+                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            verticalAlignment = Alignment.CenterVertically,
+                            leadingContent = { ConditionIcon(Icons.Rounded.Code, active = automationIntentsEnabled) },
+                            supportingContent = { Text(stringResource(R.string.conditions_automation_guide_desc)) },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        ) {
+                            Text(stringResource(R.string.conditions_automation_guide_title))
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showAutomationGuide) {
+        AutomationGuideSheet(
+            canTest = canTestAutomation,
+            onSendTest = onSendTestAutomationIntent,
+            onDismiss = { showAutomationGuide = false }
+        )
     }
 
     editing?.let { edit ->
@@ -678,6 +743,205 @@ private fun PriorityList(order: List<LightChannel>, onReorder: (List<LightChanne
     }
 }
 
+@Composable
+private fun AutomationGuideSheet(
+    canTest: Boolean,
+    onSendTest: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val packageName = context.packageName
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copiedMsg = stringResource(R.string.automation_guide_copied)
+    val haExample = remember(packageName) { AutomationIntents.homeAssistantExample(packageName) }
+    val taskerExample = remember(packageName) { AutomationIntents.taskerSummary(packageName) }
+
+    fun copy(label: String, text: String) {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text)))
+            Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.automation_guide_title),
+                style = MaterialTheme.typography.headlineSmall
+            )
+
+            GuideCodeCard(
+                label = stringResource(R.string.automation_guide_package_label),
+                code = packageName,
+                onCopy = { copy("Package", packageName) }
+            )
+
+            Text(
+                text = stringResource(R.string.automation_guide_actions_header),
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            GuideActionItem(
+                action = AutomationIntents.ACTION_TRIGGER_LIGHT,
+                description = stringResource(R.string.automation_guide_trigger_desc),
+                onCopy = { copy("Action", AutomationIntents.ACTION_TRIGGER_LIGHT) }
+            )
+            GuideActionItem(
+                action = AutomationIntents.ACTION_STOP_LIGHT,
+                description = stringResource(R.string.automation_guide_stop_desc),
+                onCopy = { copy("Action", AutomationIntents.ACTION_STOP_LIGHT) }
+            )
+            GuideActionItem(
+                action = AutomationIntents.ACTION_PAUSE_LIGHTS,
+                description = stringResource(R.string.automation_guide_pause_desc),
+                onCopy = { copy("Action", AutomationIntents.ACTION_PAUSE_LIGHTS) }
+            )
+            GuideActionItem(
+                action = AutomationIntents.ACTION_RESUME_LIGHTS,
+                description = stringResource(R.string.automation_guide_resume_desc),
+                onCopy = { copy("Action", AutomationIntents.ACTION_RESUME_LIGHTS) }
+            )
+
+            GuideCodeCard(
+                label = stringResource(R.string.automation_guide_ha_header),
+                code = haExample,
+                onCopy = { copy("Home Assistant", haExample) }
+            )
+
+            GuideCodeCard(
+                label = stringResource(R.string.automation_guide_tasker_header),
+                code = taskerExample,
+                onCopy = { copy("Tasker", taskerExample) }
+            )
+
+            if (!canTest) {
+                Text(
+                    text = stringResource(R.string.automation_guide_test_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onSendTest,
+                    enabled = canTest,
+                    modifier = Modifier.weight(1f),
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.automation_guide_test))
+                }
+                Button(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Text(stringResource(R.string.automation_guide_done))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideActionItem(action: String, description: String, onCopy: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = action,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onCopy) {
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.automation_guide_copy),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuideCodeCard(label: String, code: String, onCopy: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TextButton(onClick = onCopy, shapes = ButtonDefaults.shapes()) {
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.automation_guide_copy))
+                }
+            }
+            Text(
+                text = code,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 @Preview(name = "Conditions Screen Preview", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun ConditionsScreenPreview() {
@@ -705,7 +969,11 @@ fun ConditionsScreenPreview() {
             onChangeQuietHoursWeekend = { _, _ -> },
             onChangeQuietHoursDay = { _, _ -> },
             channelOrder = LightChannel.DEFAULT_ORDER,
-            onChangeChannelOrder = {}
+            onChangeChannelOrder = {},
+            automationIntentsEnabled = true,
+            onToggleAutomationIntents = {},
+            canTestAutomation = true,
+            onSendTestAutomationIntent = {}
         )
     }
 }

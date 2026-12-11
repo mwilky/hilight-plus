@@ -208,6 +208,35 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
         engine.setCameraHoldEnabled(enabled)
     }
 
+    override fun triggerAutomation(
+        pattern: String?,
+        color: Long,
+        brightness: Float,
+        speedMs: Long,
+        durationMs: Long,
+        requiresFaceDown: Boolean,
+        dndMode: String?,
+        quietHoursMode: String?,
+        respectConditions: Boolean
+    ) {
+        if (!entitled) return
+        engine.triggerAutomation(
+            pattern = pattern ?: PatternMode.BREATHE.id,
+            color = color,
+            brightness = brightness,
+            speedMs = speedMs,
+            durationMs = durationMs,
+            requiresFaceDown = requiresFaceDown,
+            dndMode = DndMode.fromId(dndMode),
+            quietHoursMode = QuietHoursMode.fromId(quietHoursMode),
+            respectConditions = respectConditions
+        )
+    }
+
+    override fun stopAutomation() {
+        engine.stopAutomation()
+    }
+
     override fun startRecordingLight(pattern: String?, color: Long, brightness: Float, speedMs: Long) {
         if (!entitled) return
         engine.startRecordingLight(pattern ?: PatternMode.CAMERA_BLINK.id, color, brightness, speedMs)
@@ -550,6 +579,7 @@ class HiLightDaemonService(private val appUid: Int) : IHiLightService.Stub() {
                 engine.stopIncomingCall()
                 engine.stopInCall()
                 engine.stopRecordingLight()
+                engine.stopAutomation()
                 engine.clearAlert()
                 engine.clearCountdown()
             }

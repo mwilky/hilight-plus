@@ -35,6 +35,7 @@ object DeviceOrientationDetector {
     const val TOKEN_GEMINI = "gemini"
     const val TOKEN_DND = "dnd"
     const val TOKEN_POCKET = "pocket"
+    const val TOKEN_AUTOMATION = "automation"
 
     private const val TAG = "DeviceOrientation"
     private const val TILT_DETECTOR = "android.sensor.tilt_detector"

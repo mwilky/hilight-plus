@@ -71,6 +71,7 @@ class AppStore private constructor(private val appContext: Context) {
         private val KEY_SUPPRESS_DND = booleanPreferencesKey("suppress_during_dnd")
         private val KEY_POCKET_MODE = booleanPreferencesKey("pocket_mode")
         private val KEY_CAMERA_HOLD = booleanPreferencesKey("camera_hold")
+        private val KEY_AUTOMATION_INTENTS_ENABLED = booleanPreferencesKey("automation_intents_enabled")
         private val KEY_QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         private val KEY_QUIET_HOURS_START = intPreferencesKey("quiet_hours_start_min")
         private val KEY_QUIET_HOURS_END = intPreferencesKey("quiet_hours_end_min")
@@ -118,6 +119,7 @@ class AppStore private constructor(private val appContext: Context) {
         private val BOOLEAN_KEY_NAMES = setOf(
             KEY_ONBOARDING_COMPLETED, KEY_CONNECT_PROMPT_SHOWN, KEY_PURCHASED,
             KEY_ONLY_WHEN_FACE_DOWN, KEY_SUPPRESS_DND, KEY_POCKET_MODE, KEY_CAMERA_HOLD,
+            KEY_AUTOMATION_INTENTS_ENABLED,
             KEY_QUIET_HOURS_ENABLED, KEY_CALL_LIGHTS_ENABLED, KEY_OTHER_CONTACTS_ENABLED,
             KEY_FAV_CALLS_ENABLED, KEY_UNKNOWN_NUMBERS_ENABLED, KEY_MISSED_CALLS_ENABLED,
             KEY_IN_CALL_ENABLED, KEY_NOTIFICATIONS_ENABLED, KEY_CYCLE_NOTIFICATIONS,
@@ -221,6 +223,10 @@ class AppStore private constructor(private val appContext: Context) {
 
     val cameraHold: Flow<Boolean> = appContext.dataStore.data
         .map { it[KEY_CAMERA_HOLD] ?: DEFAULT_SETTINGS_SNAPSHOT.cameraHold }
+        .distinctUntilChanged()
+
+    val automationIntentsEnabled: Flow<Boolean> = appContext.dataStore.data
+        .map { it[KEY_AUTOMATION_INTENTS_ENABLED] ?: DEFAULT_SETTINGS_SNAPSHOT.automationIntentsEnabled }
         .distinctUntilChanged()
 
     val quietHoursEnabled: Flow<Boolean> = appContext.dataStore.data
@@ -334,6 +340,15 @@ class AppStore private constructor(private val appContext: Context) {
         }
     }
 
+    /** Starts a pause without overwriting the Pause sheet's remembered manual choice. */
+    suspend fun setPause(features: Set<PauseFeature>, untilMillis: Long) {
+        if (features.isEmpty()) return
+        appContext.dataStore.edit {
+            it[KEY_PAUSE_UNTIL_MS] = untilMillis
+            it[KEY_PAUSE_FEATURES] = PauseFeature.encode(features)
+        }
+    }
+
     suspend fun endPause() {
         appContext.dataStore.edit {
             it.remove(KEY_PAUSE_UNTIL_MS)
@@ -391,6 +406,10 @@ class AppStore private constructor(private val appContext: Context) {
 
     suspend fun setCameraHold(enabled: Boolean) {
         appContext.dataStore.edit { it[KEY_CAMERA_HOLD] = enabled }
+    }
+
+    suspend fun setAutomationIntentsEnabled(enabled: Boolean) {
+        appContext.dataStore.edit { it[KEY_AUTOMATION_INTENTS_ENABLED] = enabled }
     }
 
     suspend fun setQuietHoursEnabled(enabled: Boolean) {
@@ -757,6 +776,7 @@ class AppStore private constructor(private val appContext: Context) {
             suppressDuringDnd = prefs[KEY_SUPPRESS_DND] ?: d.suppressDuringDnd,
             pocketMode = prefs[KEY_POCKET_MODE] ?: d.pocketMode,
             cameraHold = prefs[KEY_CAMERA_HOLD] ?: d.cameraHold,
+            automationIntentsEnabled = prefs[KEY_AUTOMATION_INTENTS_ENABLED] ?: d.automationIntentsEnabled,
             quietHoursEnabled = prefs[KEY_QUIET_HOURS_ENABLED] ?: d.quietHoursEnabled,
             quietHoursStartMinutes = prefs[KEY_QUIET_HOURS_START] ?: d.quietHoursStartMinutes,
             quietHoursEndMinutes = prefs[KEY_QUIET_HOURS_END] ?: d.quietHoursEndMinutes,
@@ -889,6 +909,8 @@ data class SettingsSnapshot(
     val pocketMode: Boolean,
     // Everything but the recording light stays dark while a rear camera is open.
     val cameraHold: Boolean,
+    // Opt-in external broadcast hook for Tasker, MacroDroid, and Home Assistant.
+    val automationIntentsEnabled: Boolean,
     val quietHoursEnabled: Boolean,
     val quietHoursStartMinutes: Int,
     val quietHoursEndMinutes: Int,
@@ -1020,6 +1042,7 @@ val DEFAULT_SETTINGS_SNAPSHOT = SettingsSnapshot(
     suppressDuringDnd = false,
     pocketMode = true,
     cameraHold = true,
+    automationIntentsEnabled = false,
     quietHoursEnabled = false,
     quietHoursStartMinutes = 22 * 60,
     quietHoursEndMinutes = 7 * 60,

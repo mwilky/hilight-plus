@@ -87,6 +87,18 @@ interface DaemonCommands {
     fun setChannelOrder(order: List<LightChannel>)
     fun testSplit(colors: LongArray, animation: SplitAnimation, look: SplitLook, speed: Float, durationMs: Long)
     fun cancelTestAlert()
+    fun triggerAutomation(
+        pattern: String,
+        color: Long,
+        brightness: Float,
+        speedMs: Long,
+        durationMs: Long,
+        requiresFaceDown: Boolean,
+        dndMode: DndMode,
+        quietHoursMode: QuietHoursMode,
+        respectConditions: Boolean
+    )
+    fun stopAutomation()
 
     fun setBatteryConfig(
         enabled: Boolean,
@@ -409,6 +421,30 @@ internal class DaemonProxy : DaemonCommands {
 
     override fun cancelTestAlert() {
         runRemote("cancelTestAlert") { it.cancelTestAlert() }
+    }
+
+    override fun triggerAutomation(
+        pattern: String,
+        color: Long,
+        brightness: Float,
+        speedMs: Long,
+        durationMs: Long,
+        requiresFaceDown: Boolean,
+        dndMode: DndMode,
+        quietHoursMode: QuietHoursMode,
+        respectConditions: Boolean
+    ) {
+        DebugLog.i(TAG, "triggerAutomation: pattern=$pattern, color=$color, durationMs=$durationMs, respectConditions=$respectConditions")
+        runRemote("triggerAutomation") {
+            it.triggerAutomation(
+                pattern, color, brightness, speedMs, durationMs,
+                requiresFaceDown, dndMode.id, quietHoursMode.id, respectConditions
+            )
+        }
+    }
+
+    override fun stopAutomation() {
+        runRemote("stopAutomation") { it.stopAutomation() }
     }
 
     @Volatile
