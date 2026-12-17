@@ -9,8 +9,14 @@ sealed interface ProgressReading
  */
 data class TimerReading(val running: Boolean, val remainingMs: Long, val totalMs: Long? = null) : ProgressReading
 
-/** A progress bar part way along: [fraction] done, from 0 to just under 1. */
-data class BarReading(val fraction: Float) : ProgressReading
+/**
+ * A progress bar part way along: [fraction] done, from 0 to just under 1, plus an optional
+ * stage [color] (opaque ARGB) from an Android Live Update segment when one is set.
+ */
+data class BarReading(val fraction: Float, val color: Long? = null) : ProgressReading
+
+/** One segment of an Android Live Update (`Notification.ProgressStyle.Segment`). */
+data class ProgressSegment(val length: Int, val color: Int)
 
 /**
  * Reads what a notification says is under way. The Android types (a timer metric) are read by
@@ -54,6 +60,47 @@ object ProgressReader {
     fun fromProgressBar(progress: Int, max: Int, indeterminate: Boolean): BarReading? {
         if (indeterminate || max <= 0 || progress >= max) return null
         return BarReading(progress.coerceAtLeast(0).toFloat() / max)
+    }
+
+    /**
+     * An Android Live Update (`Notification.ProgressStyle`) progress bar, optionally split into
+     * coloured [segments]. Returns null while indeterminate, empty, or already at/past [max].
+     * When the active segment has an opaque non-black colour, it is carried on [BarReading.color]
+     * so auto-colour and progress-only rules can match the live update's stage.
+     */
+    fun fromProgressStyle(
+        progress: Int,
+        max: Int,
+        indeterminate: Boolean,
+        segments: List<ProgressSegment> = emptyList()
+    ): BarReading? {
+        if (indeterminate) return null
+        val effectiveMax = if (max > 0) max else segments.sumOf { it.length.coerceAtLeast(0) }
+        if (effectiveMax <= 0 || progress >= effectiveMax) return null
+        val clamped = progress.coerceAtLeast(0)
+        var cursor = 0
+        var activeColor: Long? = null
+        for (segment in segments) {
+            if (segment.length <= 0) continue
+            val next = cursor + segment.length
+            if (clamped < next) {
+                activeColor = usableSegmentColor(segment.color)
+                break
+            }
+            cursor = next
+        }
+        return BarReading(fraction = clamped.toFloat() / effectiveMax, color = activeColor)
+    }
+
+    /**
+     * Unset `ProgressStyle.Segment` colours default to transparent (0), and pure black would
+     * blank the ring; ignore both so callers fall back to the app icon or rule colour.
+     */
+    private fun usableSegmentColor(argb: Int): Long? {
+        val alpha = (argb ushr 24) and 0xFF
+        val rgb = argb and 0x00FFFFFF
+        if (alpha == 0 || rgb == 0) return null
+        return 0xFF000000L or rgb.toLong()
     }
 
     /** `Σ0:05:00` or `⏳-0:00:03` as milliseconds; null if it isn't hours, minutes and seconds. */

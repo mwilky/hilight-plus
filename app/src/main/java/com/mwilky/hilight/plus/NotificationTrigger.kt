@@ -676,26 +676,47 @@ class NotificationTrigger : NotificationListenerService() {
 
     /**
      * What [notification] says is under way, as of when it was posted, or null for most
-     * notifications. A timer wins over a progress bar: a timer's notification can carry an empty
-     * bar too.
+     * notifications. Explicit timers (Clock / MetricStyle) and Live Updates (`ProgressStyle`)
+     * are read before legacy chronometer and progress-bar extras.
      */
     private fun readProgress(sbn: StatusBarNotification, notification: Notification): ProgressReading? {
         val extras = notification.extras ?: return null
-        val timer = (if (sbn.packageName == ProgressReader.CLOCK_PACKAGE) ProgressReader.fromSortKey(notification.sortKey) else null)
+        val reading = (if (sbn.packageName == ProgressReader.CLOCK_PACKAGE) ProgressReader.fromSortKey(notification.sortKey) else null)
             ?: metricTimerReading(notification, postedAtElapsed(sbn), sbn.postTime)
+            ?: progressStyleReading(notification)
             ?: ProgressReader.fromChronometer(
                 showsChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER),
                 countsDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
                 whenMs = notification.`when`,
                 postedAtMs = sbn.postTime
             )
-        val reading = timer ?: ProgressReader.fromProgressBar(
-            progress = extras.getInt(Notification.EXTRA_PROGRESS),
-            max = extras.getInt(Notification.EXTRA_PROGRESS_MAX),
-            indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
-        )
+            ?: ProgressReader.fromProgressBar(
+                progress = extras.getInt(Notification.EXTRA_PROGRESS),
+                max = extras.getInt(Notification.EXTRA_PROGRESS_MAX),
+                indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+            )
         if (reading != null) DebugLog.d(TAG, "Progress in ${sbn.packageName} key=${DebugLog.redactKey(sbn.key)}: $reading")
         return reading
+    }
+
+    /**
+     * An Android Live Update (`Notification.ProgressStyle`), used by rideshare, delivery and
+     * navigation apps for multi-stage progress bars that don't populate legacy `EXTRA_PROGRESS`.
+     */
+    private fun progressStyleReading(notification: Notification): BarReading? {
+        if (notification.extras?.getString(Notification.EXTRA_TEMPLATE) != Notification.ProgressStyle::class.java.name) return null
+        val style = runCatching {
+            Notification.Builder.recoverBuilder(applicationContext, notification).style as? Notification.ProgressStyle
+        }.onFailure {
+            DebugLog.w(TAG, "Failed to recover ProgressStyle: ${it.message}")
+        }.getOrNull() ?: return null
+        val segments = style.progressSegments.map { ProgressSegment(length = it.length, color = it.color) }
+        return ProgressReader.fromProgressStyle(
+            progress = style.progress,
+            max = style.progressMax,
+            indeterminate = style.isProgressIndeterminate,
+            segments = segments
+        )
     }
 
     /**
@@ -785,9 +806,11 @@ class NotificationTrigger : NotificationListenerService() {
         val reading = item.reading
         val endsAt = (reading as? TimerReading)?.let { item.postedAtElapsedMs + it.remainingMs } ?: 0L
         if (reading is TimerReading && endsAt <= SystemClock.elapsedRealtime()) return null
-        // A progress-only rule has no colour of its own to pick, so a bar fills in the app's.
+        // A progress-only or auto-colour rule uses a Live Update's active segment colour when
+        // available, falling back to the app icon's colour.
         val color = if (rule.isAutoColor || !rule.lightsNotifications) {
-            AppIconColorExtractor.extractColorForPackage(applicationContext, rule.packageName, rule.color)
+            (reading as? BarReading)?.color
+                ?: AppIconColorExtractor.extractColorForPackage(applicationContext, rule.packageName, rule.color)
         } else {
             rule.color
         }

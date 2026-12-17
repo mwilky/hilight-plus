@@ -329,8 +329,8 @@
     <string name="dialog_light_for_progress">Progress</string>
     <string name="dialog_light_for_both">Both</string>
     <string name="dialog_light_for_desc_notifications">Lights up for this app\'s notifications.</string>
-    <string name="dialog_light_for_desc_progress">Shows only timers and downloads from this app. Timers count down around the ring (amber halfway, red near the end); downloads fill up in the app icon\'s colour.</string>
-    <string name="dialog_light_for_desc_both">Lights up for notifications as well as timers and downloads. Timers count down around the ring (amber halfway, red near the end); downloads fill up in your chosen colour.</string>
+    <string name="dialog_light_for_desc_progress">Shows only timers, downloads and live updates from this app. Timers count down around the ring (amber halfway, red near the end); downloads and live updates fill up in their stage colour or the app icon\'s colour.</string>
+    <string name="dialog_light_for_desc_both">Lights up for notifications as well as timers, downloads and live updates. Timers count down around the ring (amber halfway, red near the end); downloads and live updates fill up in your chosen colour, or the stage or app icon colour when auto colour is on.</string>
     <string name="rule_progress_only">Progress only</string>
     <string name="rule_pattern_and_progress">%1$s and progress</string>
     <string name="dialog_orientation_title">Phone position</string>

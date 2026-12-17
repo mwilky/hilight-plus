@@ -435,7 +435,7 @@ class LightController private constructor(private val app: Application) {
         val previous = lastProgress
         val logWorthy = previous == null || previous.key != show.key || previous.isTimer != show.isTimer ||
             (show.isTimer && previous != show) ||
-            (!show.isTimer && ProgressFill.litCount(previous.fraction, 8) != ProgressFill.litCount(show.fraction, 8))
+            (!show.isTimer && (ProgressFill.litCount(previous.fraction, 8) != ProgressFill.litCount(show.fraction, 8) || previous.color != show.color))
         if (logWorthy) {
             DebugLog.i(
                 TAG,

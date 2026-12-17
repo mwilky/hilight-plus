@@ -64,4 +64,73 @@ class ProgressReaderTest {
         assertNull(ProgressReader.fromProgressBar(progress = 30, max = 100, indeterminate = true))
         assertNull(ProgressReader.fromProgressBar(progress = 0, max = 0, indeterminate = false))
     }
+
+    @Test
+    fun `a live update ProgressStyle reads fraction and active segment colour`() {
+        val segments = listOf(
+            ProgressSegment(length = 30, color = 0xFFFFAB00.toInt()),
+            ProgressSegment(length = 50, color = 0xFF34A853.toInt()),
+            ProgressSegment(length = 20, color = 0xFF4285F4.toInt())
+        )
+        assertEquals(
+            BarReading(0.15f, color = 0xFFFFAB00L),
+            ProgressReader.fromProgressStyle(progress = 15, max = 100, indeterminate = false, segments = segments)
+        )
+        // Exact boundary 30 enters the second segment.
+        assertEquals(
+            BarReading(0.30f, color = 0xFF34A853L),
+            ProgressReader.fromProgressStyle(progress = 30, max = 100, indeterminate = false, segments = segments)
+        )
+        assertEquals(
+            BarReading(0.85f, color = 0xFF4285F4L),
+            ProgressReader.fromProgressStyle(progress = 85, max = 100, indeterminate = false, segments = segments)
+        )
+    }
+
+    @Test
+    fun `a live update derives max from segments and normalises alpha or ignores unset colours`() {
+        val transparentOrBlack = listOf(
+            ProgressSegment(length = 40, color = 0x00000000),
+            ProgressSegment(length = 40, color = 0xFF000000.toInt()),
+            ProgressSegment(length = 20, color = 0x80123456.toInt())
+        )
+        assertEquals(
+            BarReading(0.10f, color = null),
+            ProgressReader.fromProgressStyle(progress = 10, max = 0, indeterminate = false, segments = transparentOrBlack)
+        )
+        assertEquals(
+            BarReading(0.50f, color = null),
+            ProgressReader.fromProgressStyle(progress = 50, max = 0, indeterminate = false, segments = transparentOrBlack)
+        )
+        assertEquals(
+            BarReading(0.90f, color = 0xFF123456L),
+            ProgressReader.fromProgressStyle(progress = 90, max = 0, indeterminate = false, segments = transparentOrBlack)
+        )
+    }
+
+    @Test
+    fun `a live update without segments or with negative progress still works cleanly`() {
+        assertEquals(
+            BarReading(0.4f, color = null),
+            ProgressReader.fromProgressStyle(progress = 40, max = 100, indeterminate = false)
+        )
+        assertEquals(
+            BarReading(0f, color = 0xFFEA4335L),
+            ProgressReader.fromProgressStyle(
+                progress = -10,
+                max = 100,
+                indeterminate = false,
+                segments = listOf(ProgressSegment(length = 100, color = 0xFFEA4335.toInt()))
+            )
+        )
+    }
+
+    @Test
+    fun `a finished, indeterminate or empty live update is not progress`() {
+        val segments = listOf(ProgressSegment(length = 100, color = 0xFF34A853.toInt()))
+        assertNull(ProgressReader.fromProgressStyle(progress = 100, max = 100, indeterminate = false, segments = segments))
+        assertNull(ProgressReader.fromProgressStyle(progress = 120, max = 100, indeterminate = false, segments = segments))
+        assertNull(ProgressReader.fromProgressStyle(progress = 50, max = 100, indeterminate = true, segments = segments))
+        assertNull(ProgressReader.fromProgressStyle(progress = 0, max = 0, indeterminate = false))
+    }
 }
