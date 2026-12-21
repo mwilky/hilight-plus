@@ -1,7 +1,2 @@
-• New in Settings: Tasker, MacroDroid or Home Assistant can light or pause the rear lights.
-• Timed lights, like Newest only, now always go dark when the time is up, even while the phone sleeps.
-• A call rule set to Off no longer lights up.
-• Gemini lights now work with a work profile or Private Space.
-• Folding or rotating keeps open dialogs and unsaved rule changes.
-• Screens fit better on the Fold's cover screen.
-• Clearer wording and better TalkBack support.
+• Android Live Updates on the lights: rideshares, deliveries and navigation progress bars now fill up the ring for any app rule set to Progress or Both.
+• Live Updates automatically match each active stage colour on Progress-only and Auto-colour rules, falling back to the app icon colour when none is set.
