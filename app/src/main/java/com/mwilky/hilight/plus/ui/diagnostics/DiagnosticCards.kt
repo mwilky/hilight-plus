@@ -383,7 +383,7 @@ fun GeminiStockCard(
 
 /**
  * Pixel's native "Messages from favourites" lighting (Android 17 QPR2 and later), which clashes
- * with HiLight Plus's notification lights. Only show it when [StockHiLightState.favoriteMessagesAvailable].
+ * with HiLight Plus's notification lights. Only show it when [StockHiLightState.showFavoriteMessages].
  */
 @Composable
 fun FavouriteMessagesStockCard(

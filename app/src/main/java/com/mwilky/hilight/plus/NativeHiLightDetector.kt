@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
@@ -33,8 +34,17 @@ data class StockHiLightState(
     // Stock "Messages from favourites", only on builds that have the toggle (see [favoriteMessagesAvailable]).
     val favoriteMessagesActive: Boolean = false,
     val favoriteMessagesKnown: Boolean = false,
-    val favoriteMessagesAvailable: Boolean = false
-)
+    val favoriteMessagesAvailable: Boolean = false,
+    // Whether this phone's Settings has the stock HiLight switches at all. GrapheneOS doesn't.
+    val hasStockSettings: Boolean = true
+) {
+    // Without the switches only a setting that is explicitly on is worth showing.
+    val showFavoriteCalls: Boolean get() = hasStockSettings || favoriteCallsActive
+    val showGeminiFeedback: Boolean get() = hasStockSettings || geminiFeedbackActive
+    val showFavoriteMessages: Boolean get() = favoriteMessagesAvailable && (hasStockSettings || favoriteMessagesActive)
+    val showAny: Boolean get() = showFavoriteCalls || showGeminiFeedback || showFavoriteMessages
+    val anyActive: Boolean get() = favoriteCallsActive || geminiFeedbackActive || favoriteMessagesActive
+}
 
 /**
  * Detects whether native Pixel Favorite Calls is active in Settings.Secure
@@ -47,6 +57,10 @@ object NativeHiLightDetector {
     const val KEY_FAVORITE_CALLS = "light_animation_favorite_calls_enabled"
     const val KEY_GEMINI_FEEDBACK = "light_animation_feedback_enabled"
     const val KEY_FAVORITE_MESSAGES = "light_animation_favorite_messages_enabled"
+
+    private const val SETTINGS_PACKAGE = "com.android.settings"
+    // The stock HiLight page, which only Google's build of Settings has.
+    private const val HILIGHT_PAGE = "com.google.android.settings.system.lights.LightAnimationsSettingsActivity"
 
     // "Messages from favourites" arrived with Android 17 QPR2 (SDK 37.2; QPR1 is 37.1).
     private const val FAVORITE_MESSAGES_SDK_FULL = 37 * 100_000 + 2
@@ -93,32 +107,49 @@ object NativeHiLightDetector {
 
     private fun readFavoriteCalls(app: Context): StockHiLightState {
         val buildHasMessages = Build.VERSION.SDK_INT_FULL >= FAVORITE_MESSAGES_SDK_FULL
+        val hasStockSettings = hasStockSettings(app)
         if (app is Application) {
             val bridge = DaemonBridge.get(app)
             if (bridge.isConnected()) {
                 val value = bridge.getSecureString(KEY_FAVORITE_CALLS)
                 val gemini = bridge.getSecureString(KEY_GEMINI_FEEDBACK)
                 val messages = bridge.getSecureString(KEY_FAVORITE_MESSAGES)
-                val parsed = parseFavoriteCallsSetting(value).withGeminiFeedback(gemini)
-                    .withFavoriteMessages(messages, buildHasMessages)
+                val parsed = stockHiLightState(value, gemini, messages, buildHasMessages, hasStockSettings)
                 DebugLog.i(TAG, "Privileged read: '$KEY_FAVORITE_CALLS'='$value', '$KEY_GEMINI_FEEDBACK'='$gemini', '$KEY_FAVORITE_MESSAGES'='$messages' => $parsed")
                 return parsed
             }
         }
-        return StockHiLightState(known = false).withFavoriteMessages(null, buildHasMessages)
+        return stockHiLightState(null, null, null, buildHasMessages, hasStockSettings)
+    }
+
+    /**
+     * Whether Settings has the stock HiLight switches. Google's build of Settings always counts, so
+     * a renamed page doesn't silence the warnings on a stock Pixel.
+     */
+    private fun hasStockSettings(app: Context): Boolean {
+        val pm = app.packageManager
+        val hasPage = try {
+            pm.getActivityInfo(ComponentName(SETTINGS_PACKAGE, HILIGHT_PAGE), 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+        if (hasPage) return true
+        return try {
+            pm.getApplicationInfo(SETTINGS_PACKAGE, 0).className?.startsWith("com.google.") == true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
     fun openHiLightSettings(context: Context) {
         val intents = listOf(
             Intent().apply {
-                component = ComponentName("com.android.settings", "com.android.settings.Settings\$HiLightSettingsActivity")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            },
-            Intent("android.settings.HILIGHT_SETTINGS").apply {
+                component = ComponentName(SETTINGS_PACKAGE, HILIGHT_PAGE)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             },
             Intent().apply {
-                component = ComponentName("com.android.settings", "com.android.settings.Settings\$SystemDashboardActivity")
+                component = ComponentName(SETTINGS_PACKAGE, "com.android.settings.Settings\$SystemDashboardActivity")
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             },
             Intent(Settings.ACTION_SETTINGS).apply {
@@ -134,6 +165,24 @@ object NativeHiLightDetector {
             }
         }
     }
+}
+
+/**
+ * The stock settings from their raw values. Where Settings doesn't have the switches, a key that was
+ * never written means there is no such setting, not the stock default of on.
+ */
+internal fun stockHiLightState(
+    calls: String?,
+    gemini: String?,
+    messages: String?,
+    buildHasMessages: Boolean,
+    hasStockSettings: Boolean
+): StockHiLightState {
+    fun orOff(value: String?) = if (!hasStockSettings && value != null && value.isBlank()) "0" else value
+    return parseFavoriteCallsSetting(orOff(calls))
+        .withGeminiFeedback(orOff(gemini))
+        .withFavoriteMessages(messages, buildHasMessages && hasStockSettings)
+        .copy(hasStockSettings = hasStockSettings)
 }
 
 /** Adds the stock Gemini feedback setting, read the same way as favourite calls. */

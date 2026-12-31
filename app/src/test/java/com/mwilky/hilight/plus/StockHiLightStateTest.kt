@@ -69,4 +69,32 @@ class StockHiLightStateTest {
         assertTrue(state.geminiKnown)
         assertTrue(state.geminiFeedbackActive)
     }
+
+    @Test
+    fun unwrittenKeysStillCountAsOnWhereSettingsHasTheSwitches() {
+        val state = stockHiLightState("", "", "", buildHasMessages = true, hasStockSettings = true)
+        assertTrue(state.favoriteCallsActive)
+        assertTrue(state.geminiFeedbackActive)
+        assertFalse(state.favoriteMessagesActive)
+        assertTrue(state.showFavoriteCalls && state.showGeminiFeedback && state.showFavoriteMessages)
+    }
+
+    @Test
+    fun nothingToTurnOffWhereSettingsLacksTheSwitches() {
+        // Never written, the daemon not connected, and written off by hand.
+        for (value in listOf("", null, "0")) {
+            val state = stockHiLightState(value, value, value, buildHasMessages = true, hasStockSettings = false)
+            assertFalse("value=$value", state.anyActive)
+            assertFalse("value=$value", state.showAny)
+        }
+    }
+
+    @Test
+    fun settingExplicitlyOnStillShowsWithoutTheSwitches() {
+        val state = stockHiLightState("1", "", "", buildHasMessages = true, hasStockSettings = false)
+        assertTrue(state.showFavoriteCalls)
+        assertTrue(state.showAny)
+        assertFalse(state.showGeminiFeedback)
+        assertFalse(state.showFavoriteMessages)
+    }
 }

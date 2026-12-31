@@ -145,17 +145,19 @@ fun OnboardingScreen(
     val permissionState = rememberPermissionState()
     val requestCallPermissions = rememberCallPermissionLauncher(permissionState)
 
-    val totalSteps = OnboardingStep.entries.size
+    // Phones without the built-in HiLight switches, such as GrapheneOS, have nothing to turn off.
+    val steps = OnboardingStep.entries.filter { it != OnboardingStep.STOCK_CONFLICT || stockState.showAny }
     fun advance() {
-        val nextIndex = currentStep.ordinal + 1
-        if (nextIndex < totalSteps) currentStep = OnboardingStep.entries[nextIndex]
+        steps.firstOrNull { it > currentStep }?.let { currentStep = it }
+    }
+    fun goBack() {
+        steps.lastOrNull { it < currentStep }?.let { currentStep = it }
     }
     val isNextEnabled = when (currentStep) {
         OnboardingStep.WELCOME -> true
         // Reviewers and first-time users can go on without connecting; onNext confirms first.
         OnboardingStep.CONNECT -> true
-        OnboardingStep.STOCK_CONFLICT -> !stockState.favoriteCallsActive && !stockState.geminiFeedbackActive &&
-            !stockState.favoriteMessagesActive
+        OnboardingStep.STOCK_CONFLICT -> !stockState.anyActive || !stockState.hasStockSettings
         OnboardingStep.PERMISSIONS -> permissionState.hasContactsPermission && permissionState.hasNotifAccess
         OnboardingStep.TRIAL -> true
     }
@@ -168,17 +170,15 @@ fun OnboardingScreen(
     }
 
     BackHandler(enabled = currentStep.ordinal > 0) {
-        currentStep = OnboardingStep.entries[currentStep.ordinal - 1]
+        goBack()
     }
 
     OnboardingScaffold(
+        steps = steps,
         currentStep = currentStep,
         isNextEnabled = isNextEnabled,
         stepDone = stepDone,
-        onBack = {
-            val prevIndex = currentStep.ordinal - 1
-            if (prevIndex >= 0) currentStep = OnboardingStep.entries[prevIndex]
-        },
+        onBack = ::goBack,
         onNext = {
             when {
                 currentStep == OnboardingStep.TRIAL -> onComplete()
@@ -239,6 +239,7 @@ fun OnboardingScreen(
  */
 @Composable
 private fun OnboardingScaffold(
+    steps: List<OnboardingStep>,
     currentStep: OnboardingStep,
     isNextEnabled: Boolean,
     stepDone: Boolean,
@@ -253,6 +254,7 @@ private fun OnboardingScaffold(
     Scaffold(
         bottomBar = {
             OnboardingBottomBar(
+                steps = steps,
                 currentStep = currentStep,
                 style = style,
                 isNextEnabled = isNextEnabled,
@@ -405,6 +407,7 @@ private class MorphShape(private val morph: Morph, private val progress: Float) 
 
 @Composable
 private fun OnboardingBottomBar(
+    steps: List<OnboardingStep>,
     currentStep: OnboardingStep,
     style: StepStyle,
     isNextEnabled: Boolean,
@@ -413,7 +416,7 @@ private fun OnboardingBottomBar(
 ) {
     val isLast = currentStep == OnboardingStep.TRIAL
     val progress by animateFloatAsState(
-        targetValue = (currentStep.ordinal + 1f) / OnboardingStep.entries.size,
+        targetValue = steps.count { it <= currentStep }.toFloat() / steps.size,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "onboardingProgress"
     )
@@ -585,13 +588,19 @@ private fun StockConflictStepContent(
         stringResource(R.string.onboarding_stock_title),
         { StepBody(stringResource(R.string.onboarding_stock_desc1)) },
         { StepBody(stringResource(R.string.onboarding_stock_desc2)) },
-        { StockConflictCard(stockState = stockState, onOpenSettings = onOpenSettings) },
-        // HiLight Plus lights the ring for Gemini instead, so this has to be off too.
-        { GeminiStockCard(stockState = stockState, takeoverEnabled = true, onOpenSettings = onOpenSettings) },
-        // Only builds with the toggle (Android 17 QPR2 and later) have this one.
-        *if (stockState.favoriteMessagesAvailable) {
-            arrayOf<@Composable () -> Unit>({ FavouriteMessagesStockCard(stockState = stockState, onOpenSettings = onOpenSettings) })
-        } else emptyArray()
+        *buildList<@Composable () -> Unit> {
+            if (stockState.showFavoriteCalls) {
+                add { StockConflictCard(stockState = stockState, onOpenSettings = onOpenSettings) }
+            }
+            // HiLight Plus lights the ring for Gemini instead, so this has to be off too.
+            if (stockState.showGeminiFeedback) {
+                add { GeminiStockCard(stockState = stockState, takeoverEnabled = true, onOpenSettings = onOpenSettings) }
+            }
+            // Only builds with the toggle (Android 17 QPR2 and later) have this one.
+            if (stockState.showFavoriteMessages) {
+                add { FavouriteMessagesStockCard(stockState = stockState, onOpenSettings = onOpenSettings) }
+            }
+        }.toTypedArray()
     )
 }
 
@@ -703,7 +712,10 @@ private fun FeatureRow(icon: ImageVector, shape: RoundedPolygon, title: String, 
 @Composable
 private fun OnboardingStepPreview(step: OnboardingStep, content: @Composable () -> Unit) {
     HiLightPlusTheme {
-        OnboardingScaffold(currentStep = step, isNextEnabled = true, stepDone = false, onBack = {}, onNext = {}) { content() }
+        OnboardingScaffold(
+            steps = OnboardingStep.entries, currentStep = step, isNextEnabled = true, stepDone = false,
+            onBack = {}, onNext = {}
+        ) { content() }
     }
 }
 

@@ -27,6 +27,8 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- To tell whether this phone's Settings app has the built-in HiLight page. -->
+        <package android:name="com.android.settings" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

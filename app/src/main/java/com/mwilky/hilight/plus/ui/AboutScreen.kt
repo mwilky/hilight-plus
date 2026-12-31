@@ -406,18 +406,22 @@ fun AboutContent(
                     }
                 }
 
-                StockConflictCard(
-                    stockState = stockState,
-                    onOpenSettings = onOpenSettings
-                )
+                if (stockState.showFavoriteCalls) {
+                    StockConflictCard(
+                        stockState = stockState,
+                        onOpenSettings = onOpenSettings
+                    )
+                }
 
-                GeminiStockCard(
-                    stockState = stockState,
-                    takeoverEnabled = geminiEnabled,
-                    onOpenSettings = onOpenSettings
-                )
+                if (stockState.showGeminiFeedback) {
+                    GeminiStockCard(
+                        stockState = stockState,
+                        takeoverEnabled = geminiEnabled,
+                        onOpenSettings = onOpenSettings
+                    )
+                }
 
-                if (stockState.favoriteMessagesAvailable) {
+                if (stockState.showFavoriteMessages) {
                     FavouriteMessagesStockCard(
                         stockState = stockState,
                         onOpenSettings = onOpenSettings

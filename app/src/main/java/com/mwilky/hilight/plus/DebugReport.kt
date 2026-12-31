@@ -57,6 +57,7 @@ internal object DebugReport {
             appendLine("Notification access: granted=${isNotificationListenerEnabled(context)}, listener connected=${NotificationTrigger.isListenerConnected}")
             appendLine("Contacts permission: ${context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED}")
             appendLine("Face down: ${DeviceOrientationDetector.describe()}")
+            appendLine("Stock HiLight settings: ${if (stock.hasStockSettings) "found" else "missing"}")
             appendLine("Stock favourite-calls HiLight: ${if (stock.known) stock.favoriteCallsActive else "unknown"}")
             appendLine("Stock Gemini feedback: ${if (stock.geminiKnown) stock.geminiFeedbackActive else "unknown"}")
             appendLine("Stock favourite-messages HiLight: ${if (!stock.favoriteMessagesAvailable) "not on this build" else if (stock.favoriteMessagesKnown) stock.favoriteMessagesActive else "unknown"}")
