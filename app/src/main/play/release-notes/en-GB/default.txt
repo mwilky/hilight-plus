@@ -1,2 +1,3 @@
-• Android Live Updates on the lights: rideshares, deliveries and navigation progress bars now fill up the ring for any app rule set to Progress or Both.
-• Live Updates automatically match each active stage colour on Progress-only and Auto-colour rules, falling back to the app icon colour when none is set.
+• Setup no longer gets stuck on phones without Pixel's built-in HiLight settings, such as those running GrapheneOS.
+• Those phones no longer see warnings about built-in lights they don't have.
+• Open system settings now goes straight to the built-in HiLight page.
